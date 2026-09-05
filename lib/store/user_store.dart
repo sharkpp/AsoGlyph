@@ -102,6 +102,7 @@ Map<String, Object?> _encode(User user) => {
   'wordBooks': [...user.wordBooks],
   'practiceMode': user.practiceMode.name,
   'traceErases': user.traceErases,
+  'traceThin': user.traceThin,
 };
 
 User _decode(String id, Map<String, Object?> record) {
@@ -123,5 +124,6 @@ User _decode(String id, Map<String, Object?> record) {
       record['practiceMode'] as String? ?? PracticeMode.copy.name,
     ),
     traceErases: record['traceErases'] as bool? ?? true,
+    traceThin: record['traceThin'] as bool? ?? false,
   );
 }

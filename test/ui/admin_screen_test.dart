@@ -248,6 +248,24 @@ void main() {
     expect(reopened!.current.traceErases, isFalse);
   });
 
+  testWidgets('なぞり書きの下敷きを、細い線にできる', (tester) async {
+    await pumpScreen(tester);
+
+    // 既定は太いまま。まだ線を追えない子には太いほうが見やすい（SPEC 7.1）。
+    expect(session.current.traceThin, isFalse);
+
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(SwitchListTile, '細い線で出す'));
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pump();
+    expect(session.current.traceThin, isTrue);
+
+    // 開き直しても残る。
+    final reopened = await tester.runAsync(() => openMemorySession(session.db));
+    expect(reopened!.current.traceThin, isTrue);
+  });
+
   testWidgets('下敷きの設定は、その人のぶんだけ変わる', (tester) async {
     await pumpScreen(tester);
     await tester.runAsync(() async {

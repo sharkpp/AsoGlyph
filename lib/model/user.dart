@@ -17,6 +17,7 @@ class User {
     this.wordBooks = const {},
     this.practiceMode = PracticeMode.copy,
     this.traceErases = true,
+    this.traceThin = false,
   });
 
   final String id;
@@ -59,6 +60,15 @@ class User {
   /// 下敷きはその字を書き終えるまで丸ごと残る。
   final bool traceErases;
 
+  /// なぞり書きの下敷きを、いちばん細い線で出すか（SPEC 7.1）。
+  ///
+  /// 既定は太いまま。太い下敷きは、まだ線を追えない子には見やすい。
+  ///
+  /// 細くすると、下敷きは字の骨だけになる。太い下敷きは自分の線を
+  /// 隠してしまい、なぞれているのかどうかが自分では見えない。字の形が
+  /// もう分かっている子には、通る道を線で示すだけで足りる。
+  final bool traceThin;
+
   /// この人が使う単語帳（SPEC 7.4）。id で持つ。
   ///
   /// 単語帳そのものは人ごとに分けない（親が 1 か所で作る）。分けるのは
@@ -83,6 +93,7 @@ class User {
     Set<String>? wordBooks,
     PracticeMode? practiceMode,
     bool? traceErases,
+    bool? traceThin,
   }) => User(
     id: id,
     displayName: displayName ?? this.displayName,
@@ -93,6 +104,7 @@ class User {
     wordBooks: wordBooks ?? this.wordBooks,
     practiceMode: practiceMode ?? this.practiceMode,
     traceErases: traceErases ?? this.traceErases,
+    traceThin: traceThin ?? this.traceThin,
   );
 }
 

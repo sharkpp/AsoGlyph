@@ -169,6 +169,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
           strokeOrders: strokeOrders,
           mode: _mode,
           traceErases: session.current.traceErases,
+          traceThin: session.current.traceThin,
         ),
       ),
     );

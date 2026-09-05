@@ -19,6 +19,7 @@ class StrokeOrderView extends StatelessWidget {
     this.showNumbers = false,
     this.surface = const Color(0xffffffff),
     this.faded = false,
+    this.thin = false,
     this.from = 0,
     this.erased = 0,
   });
@@ -49,6 +50,15 @@ class StrokeOrderView extends StatelessWidget {
   /// 色は変えず、薄さだけを変える。1 画目が赤なら、なぞる下敷きも薄い赤。
   final bool faded;
 
+  /// 線をいちばん細く引くか（SPEC 7.1）。
+  ///
+  /// なぞる下敷きで使う。太い下敷きは、その上に引いた自分の線を下から
+  /// はみ出させるので、なぞれているのかどうかが自分では見えない。細くすると
+  /// 下敷きは通る道を示す線だけになり、自分の線がその上に乗る。
+  ///
+  /// 細い線は薄いままだと見えなくなるので、薄さのほうは弱める（[colorOf]）。
+  final bool thin;
+
   /// 画ごとの色。1 画目から順に使い、足りなければ先頭へ戻る。
   ///
   /// かなは多くても 4 画、漢字（L5）でも 20 画ほど。隣り合う画が同じ色に
@@ -68,7 +78,10 @@ class StrokeOrderView extends StatelessWidget {
   /// [index] 画目の色。
   Color colorOf(int index) {
     final color = strokeColors[index % strokeColors.length];
-    return faded ? color.withValues(alpha: 0.28) : color;
+    if (!faded) return color;
+    // 細い線は、太い下敷きと同じ薄さにすると消えてしまう。
+    // 細いぶん自分の線を隠さないので、濃くしても上から書ける。
+    return color.withValues(alpha: thin ? 0.55 : 0.28);
   }
 
   /// 引き終わったあと、画ごとの番号を出すか。
@@ -92,6 +105,7 @@ class StrokeOrderView extends StatelessWidget {
         colorOf: colorOf,
         showNumbers: showNumbers,
         surface: surface,
+        thin: thin,
         from: from,
         erased: erased,
       ),
@@ -106,6 +120,7 @@ class _StrokeOrderPainter extends CustomPainter {
     required this.colorOf,
     required this.showNumbers,
     required this.surface,
+    required this.thin,
     required this.from,
     required this.erased,
   }) : super(repaint: progress);
@@ -115,11 +130,16 @@ class _StrokeOrderPainter extends CustomPainter {
   final Color Function(int index) colorOf;
   final bool showNumbers;
   final Color surface;
+  final bool thin;
   final int from;
   final double erased;
 
   /// KanjiVG の座標系での線幅。太めのほうが幼児には見やすい。
   static const _strokeWidth = 5.5;
+
+  /// 細くしたときの線幅。viewBox は 109 なので、字の高さの 1% ほどになる。
+  /// これより細くすると、画面の解像度によっては消えて見える。
+  static const _thinStrokeWidth = 1.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -130,7 +150,7 @@ class _StrokeOrderPainter extends CustomPainter {
 
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = _strokeWidth
+      ..strokeWidth = thin ? _thinStrokeWidth : _strokeWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
@@ -248,6 +268,7 @@ class _StrokeOrderPainter extends CustomPainter {
       old.colorOf(0) != colorOf(0) ||
       old.showNumbers != showNumbers ||
       old.surface != surface ||
+      old.thin != thin ||
       old.from != from ||
       old.erased != erased;
 }

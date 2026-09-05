@@ -120,6 +120,20 @@ class AdminScreen extends StatelessWidget {
                   style: const TextStyle(color: Color(0xff9c948a)),
                 ),
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: session.current.traceThin,
+                onChanged: (on) => _toggleTraceThin(on),
+                title: const Text('細い線で出す'),
+                subtitle: Text(
+                  session.current.traceThin
+                      ? '下敷きを、いちばん細い線にします。'
+                          '書いた線が下敷きに隠れなくなります'
+                      : '太い下敷きの上をなぞります。'
+                          'まだ線を追えない子には、太いほうが見やすくなります',
+                  style: const TextStyle(color: Color(0xff9c948a)),
+                ),
+              ),
               const SizedBox(height: 24),
               const _Heading('単語帳'),
               WordBookSection(session: session),
@@ -190,6 +204,10 @@ class AdminScreen extends StatelessWidget {
   /// なぞり書きの下敷きを消すかを変える（SPEC 7.1）。人ごとに覚える。
   Future<void> _toggleTraceErases(bool on) =>
       session.users.save(session.current.copyWith(traceErases: on));
+
+  /// なぞり書きの下敷きを細い線で出すかを変える（SPEC 7.1）。人ごとに覚える。
+  Future<void> _toggleTraceThin(bool on) =>
+      session.users.save(session.current.copyWith(traceThin: on));
 
   /// 集める文字種を変える。最後の 1 つは外させない。
   ///

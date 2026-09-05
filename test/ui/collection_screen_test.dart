@@ -229,6 +229,15 @@ void main() {
     expect((await openWriting(tester, 'ひらがな', 'か')).traceErases, isFalse);
   });
 
+  testWidgets('下敷きを細くする設定は、書き取り画面まで届く', (tester) async {
+    await tester.runAsync(
+      () => session.users.save(session.current.copyWith(traceThin: true)),
+    );
+    await pumpScreen(tester);
+
+    expect((await openWriting(tester, 'ひらがな', 'か')).traceThin, isTrue);
+  });
+
   testWidgets('集めない文字種は、子供の画面に出さない', (tester) async {
     await tester.runAsync(
       () => session.users.save(

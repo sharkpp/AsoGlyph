@@ -75,6 +75,7 @@ void main() {
       String char = 'あ',
       PracticeMode mode = PracticeMode.copy,
       bool traceErases = true,
+      bool traceThin = false,
     }) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -82,6 +83,7 @@ void main() {
             chars: [char],
             mode: mode,
             traceErases: traceErases,
+            traceThin: traceThin,
             store: store,
             speaker: speaker,
             strokeOrders: strokeOrders,
@@ -329,6 +331,36 @@ void main() {
         guide.colorOf(0).r,
         views.first.colorOf(0).r,
         reason: '色は変えず、薄さだけを変える',
+      );
+    });
+
+    testWidgets('細い線の設定では、下敷きを線で示す', (tester) async {
+      await pumpScreen(tester, mode: PracticeMode.trace, traceThin: true);
+
+      final views = tester.widgetList<StrokeOrderView>(
+        find.byType(StrokeOrderView),
+      );
+      final guide = views.last;
+
+      // 太い下敷きは、上に引いた自分の線を隠す。細くすると通る道だけが残る
+      // （SPEC 7.1）。
+      expect(guide.thin, isTrue);
+      expect(views.first.thin, isFalse, reason: 'お手本は太いまま');
+      // 細い線を同じ薄さのままにすると見えなくなる。
+      expect(guide.colorOf(0).a, greaterThan(views.first.colorOf(0).a * 0.3));
+      expect(guide.colorOf(0).a, lessThan(views.first.colorOf(0).a));
+    });
+
+    testWidgets('既定では下敷きを太いまま出す', (tester) async {
+      await pumpScreen(tester, mode: PracticeMode.trace);
+
+      // まだ線を追えない子には、太いほうが見やすい（SPEC 7.1）。
+      expect(
+        tester
+            .widgetList<StrokeOrderView>(find.byType(StrokeOrderView))
+            .last
+            .thin,
+        isFalse,
       );
     });
 

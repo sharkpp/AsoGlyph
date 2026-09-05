@@ -49,6 +49,7 @@ void main() {
     CharSet charSet = CharSet.hiragana,
     PracticeMode mode = PracticeMode.copy,
     bool traceErases = true,
+    bool traceThin = false,
   }) async {
     tester.view
       ..physicalSize = const Size(1200, 2400)
@@ -63,6 +64,7 @@ void main() {
           strokeOrders: strokeOrders,
           mode: mode,
           traceErases: traceErases,
+          traceThin: traceThin,
         ),
       ),
     );

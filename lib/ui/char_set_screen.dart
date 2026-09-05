@@ -29,6 +29,7 @@ class CharSetScreen extends StatelessWidget {
     required this.strokeOrders,
     required this.mode,
     required this.traceErases,
+    required this.traceThin,
   });
 
   final CharSet charSet;
@@ -39,6 +40,9 @@ class CharSetScreen extends StatelessWidget {
 
   /// なぞり書きの下敷きを、ペン先が通ったところから消すか（SPEC 7.1）。
   final bool traceErases;
+
+  /// なぞり書きの下敷きを、いちばん細い線で出すか（SPEC 7.1）。
+  final bool traceThin;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +76,7 @@ class CharSetScreen extends StatelessWidget {
                       strokeOrders: strokeOrders,
                       mode: mode,
                       traceErases: traceErases,
+                      traceThin: traceThin,
                     ),
                 ],
               ),
@@ -150,6 +155,7 @@ class CharTile extends StatelessWidget {
     required this.strokeOrders,
     required this.mode,
     required this.traceErases,
+    required this.traceThin,
   });
 
   final String char;
@@ -160,6 +166,9 @@ class CharTile extends StatelessWidget {
 
   /// なぞり書きの下敷きを、ペン先が通ったところから消すか（SPEC 7.1）。
   final bool traceErases;
+
+  /// なぞり書きの下敷きを、いちばん細い線で出すか（SPEC 7.1）。
+  final bool traceThin;
 
   @override
   Widget build(BuildContext context) {
@@ -197,6 +206,7 @@ class CharTile extends StatelessWidget {
                 speaker: speaker,
                 strokeOrders: strokeOrders,
                 traceErases: traceErases,
+                traceThin: traceThin,
               ),
             ),
           ),

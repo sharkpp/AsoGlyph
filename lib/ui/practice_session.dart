@@ -111,6 +111,7 @@ Future<WordOutcome> practiceWord(
         mode: mode,
         // 人ごとの設定（SPEC 7.1）。
         traceErases: session.current.traceErases,
+        traceThin: session.current.traceThin,
         store: session.samples,
         speaker: speaker,
         strokeOrders: strokeOrders,

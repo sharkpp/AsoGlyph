@@ -55,6 +55,7 @@ class WritingScreen extends StatefulWidget {
     this.picture,
     this.canSkip = false,
     this.traceErases = true,
+    this.traceThin = false,
   });
 
   /// 出す並び。書かせない字（[given]）も入る。
@@ -91,6 +92,12 @@ class WritingScreen extends StatefulWidget {
   /// 人ごとの設定（`User.traceErases`）。切ると、下敷きはその字を書き終える
   /// まで丸ごと残る。線を追うだけで手一杯の子は、消えると引く先を見失う。
   final bool traceErases;
+
+  /// なぞり書きの下敷きを、いちばん細い線で出すか（SPEC 7.1）。
+  ///
+  /// 人ごとの設定（`User.traceThin`）。立てると、下敷きは字の骨だけになり、
+  /// 上に引いた自分の線がそのまま見える。
+  final bool traceThin;
 
   final SampleStore store;
   final Speaker speaker;
@@ -639,6 +646,8 @@ class _WritingScreenState extends State<WritingScreen>
                           progress: kAlwaysCompleteAnimation,
                           // 上から子供が書く。下敷きは自分の線より弱くする。
                           faded: true,
+                          // 細くすると、自分の線が下敷きに隠れない。
+                          thin: widget.traceThin,
                           from: widget.traceErases ? _ink.strokes.length : 0,
                           erased: widget.traceErases ? _erasedByPen : 0,
                         ),
