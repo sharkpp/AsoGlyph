@@ -254,6 +254,29 @@ void main() {
     );
   });
 
+  testWidgets('星を下ろした語からは、印が消える', (tester) async {
+    await useOnly(tester, 'ひらがなのことば');
+    await tester.runAsync(() async {
+      await session.attempts.finish(word: 'ねこ', sampleIds: ['a', 'b']);
+      await session.attempts.mark('ねこ', marked: false);
+    });
+    await pumpScreen(tester);
+
+    // 記録は残っているが、子供の一覧ではまだ書いていない語と同じ顔で並ぶ
+    // （SPEC 4.2）。星が付いたままだと、もう一度書かせたい語を選ばなくなる。
+    expect(session.attempts.countOf('ねこ'), 1);
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('ねこ'),
+          matching: find.byType(InkWell),
+        ),
+        matching: find.byIcon(Icons.star),
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('絵のある語は、絵つきで並ぶ', (tester) async {
     await tester.runAsync(() async {
       final image = await session.books.addImage(

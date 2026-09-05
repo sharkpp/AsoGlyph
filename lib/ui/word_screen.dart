@@ -95,7 +95,9 @@ class WordScreen extends StatelessWidget {
                 _WordTile(
                   word: word,
                   books: books,
-                  done: session.attempts.countOf(word.text) > 0,
+                  // 印を伏せた語は、まだ書いていない語と同じ顔で並ぶ
+                  // （SPEC 4.2）。記録そのものは残っている。
+                  done: session.attempts.isMarked(word.text),
                   onTap: () => practiceWord(
                     context,
                     word: word,

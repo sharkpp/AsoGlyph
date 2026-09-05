@@ -467,6 +467,74 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('書いたことばの記録を残したまま、星だけ下ろせる', (tester) async {
+    await tester.runAsync(() async {
+      await session.attempts.finish(word: 'ねこ', sampleIds: ['a']);
+      await session.attempts.finish(word: 'いぬ', sampleIds: ['b']);
+    });
+    await pumpScreen(tester);
+    await tester.scrollUntilVisible(
+      find.widgetWithText(ListTile, 'ねこ'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    await tester.runAsync(
+      () => tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'ねこ'),
+          matching: find.byIcon(Icons.star),
+        ),
+      ),
+    );
+    await waitFor(tester, () => !session.attempts.isMarked('ねこ'));
+
+    // 下りるのは星だけ。記録は残る（SPEC 4.2）。
+    expect(session.attempts.isMarked('ねこ'), isFalse);
+    expect(session.attempts.countOf('ねこ'), 1);
+    expect(session.attempts.isMarked('いぬ'), isTrue, reason: 'ほかの語は動かない');
+
+    // 押し間違いは、同じ印で戻せる。
+    await tester.runAsync(
+      () => tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'ねこ'),
+          matching: find.byIcon(Icons.star_border),
+        ),
+      ),
+    );
+    await waitFor(tester, () => session.attempts.isMarked('ねこ'));
+    expect(session.attempts.isMarked('ねこ'), isTrue);
+  });
+
+  testWidgets('星をまとめて下ろしても、記録は残る', (tester) async {
+    await tester.runAsync(() async {
+      await session.attempts.finish(word: 'ねこ', sampleIds: ['a']);
+      await session.attempts.finish(word: 'いぬ', sampleIds: ['b']);
+    });
+    await pumpScreen(tester);
+    await tester.scrollUntilVisible(
+      find.text('星をぜんぶ下ろす'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    await tester.tap(find.text('星をぜんぶ下ろす'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('もう一度書けば星は戻ります'), findsOneWidget);
+
+    await tester.runAsync(
+      () => tester.tap(find.widgetWithText(FilledButton, '下ろす')),
+    );
+    await waitFor(tester, () => !session.attempts.isMarked('ねこ'));
+
+    expect(session.attempts.all, hasLength(2), reason: '記録は 1 つも減らない');
+    expect(session.attempts.isMarked('ねこ'), isFalse);
+    expect(session.attempts.isMarked('いぬ'), isFalse);
+    // 記録が残っているので、一覧はそのまま出たまま。
+    expect(find.widgetWithText(ListTile, 'ねこ'), findsOneWidget);
+  });
+
   testWidgets('書いたことばの記録は、高さが止まって中で送れる', (tester) async {
     // 書けた語は増え続ける。伸びるままだと、この 1 節だけで画面が埋まる。
     await tester.runAsync(() async {

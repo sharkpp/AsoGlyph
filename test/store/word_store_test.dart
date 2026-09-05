@@ -542,6 +542,72 @@ void main() {
       expect(reopened.all, isEmpty);
     });
 
+    test('星だけ下ろす。記録は残る', () async {
+      final session = await openMemorySession();
+      await session.samples.add(_written('ね'));
+      await session.attempts.finish(word: 'ねこ', sampleIds: ['a']);
+      await session.attempts.finish(word: 'いぬ', sampleIds: ['b']);
+
+      await session.attempts.mark('ねこ', marked: false);
+
+      // 子供の一覧からは星が下りる（SPEC 4.2）。
+      expect(session.attempts.isMarked('ねこ'), isFalse);
+      expect(session.attempts.isMarked('いぬ'), isTrue, reason: 'ほかの語は動かない');
+      // 記録も書いた字も 1 つも減らない。
+      expect(session.attempts.countOf('ねこ'), 1);
+      expect(session.attempts.byWord.map((entry) => entry.word), {
+        'ねこ',
+        'いぬ',
+      });
+      expect(session.samples.collectedChars(includeTraced: false), {'ね'});
+    });
+
+    test('下ろした星は戻せる。もう一度書いても戻る', () async {
+      final store = await WordAttemptStore.open(
+        await openMemoryDatabase(),
+        userId: 'test-user',
+      );
+      await store.finish(word: 'ねこ', sampleIds: ['a']);
+
+      await store.mark('ねこ', marked: false);
+      expect(store.isMarked('ねこ'), isFalse);
+
+      await store.mark('ねこ', marked: true);
+      expect(store.isMarked('ねこ'), isTrue, reason: '押し間違いは戻せる');
+
+      await store.mark('ねこ', marked: false);
+      await store.finish(word: 'ねこ', sampleIds: ['b']);
+      expect(store.isMarked('ねこ'), isTrue, reason: '書き直せば星は戻る');
+      expect(store.countOf('ねこ'), 2);
+    });
+
+    test('星をぜんぶ下ろしても、記録は 1 つも減らない', () async {
+      final store = await WordAttemptStore.open(
+        await openMemoryDatabase(),
+        userId: 'test-user',
+      );
+      await store.finish(word: 'ねこ', sampleIds: ['a']);
+      await store.finish(word: 'いぬ', sampleIds: ['b']);
+
+      await store.clearMarks();
+
+      expect(store.all, hasLength(2));
+      expect(store.byWord.every((entry) => !entry.marked), isTrue);
+      expect(store.isMarked('ねこ'), isFalse);
+      expect(store.isMarked('いぬ'), isFalse);
+    });
+
+    test('下ろした星は開き直しても下りたまま', () async {
+      final db = await openMemoryDatabase();
+      final store = await WordAttemptStore.open(db, userId: 'test-user');
+      await store.finish(word: 'ねこ', sampleIds: ['a']);
+      await store.mark('ねこ', marked: false);
+
+      final reopened = await WordAttemptStore.open(db, userId: 'test-user');
+      expect(reopened.countOf('ねこ'), 1, reason: '記録は残っている');
+      expect(reopened.isMarked('ねこ'), isFalse);
+    });
+
     test('人ごとに分かれる', () async {
       final session = await openMemorySession();
       await session.attempts.finish(word: 'ねこ', sampleIds: ['a']);

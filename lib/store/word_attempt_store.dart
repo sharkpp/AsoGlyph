@@ -63,6 +63,7 @@ class WordAttemptStore extends ChangeNotifier {
             finishedAt: DateTime.fromMillisecondsSinceEpoch(
               record.value['finishedAt']! as int,
             ),
+            marked: record.value['marked'] as bool? ?? true,
           ),
         ),
       );
@@ -88,20 +89,22 @@ class WordAttemptStore extends ChangeNotifier {
       sampleIds: sampleIds,
       finishedAt: DateTime.fromMillisecondsSinceEpoch(_lastFinishedAt),
     );
-    await _attempts.record(attempt.id).put(_db, {
-      'userId': userId,
-      'word': attempt.word,
-      'sampleIds': attempt.sampleIds,
-      'finishedAt': attempt.finishedAt.millisecondsSinceEpoch,
-    });
+    await _attempts.record(attempt.id).put(_db, _encode(attempt));
     _all.add(attempt);
     notifyListeners();
     return attempt;
   }
 
-  /// その語を最後まで書けた回数。単語帳の一覧に印を出すのに使う。
+  /// その語を最後まで書けた回数。印を伏せた記録も数える。
   int countOf(String word) =>
       _all.where((attempt) => attempt.word == word).length;
+
+  /// その語に「書けた」の印（星）を出すか（SPEC 4.2）。
+  ///
+  /// 書けた回数ではなくこちらで決める。印だけを伏せた語は、記録を持ったまま
+  /// まだ書いていない語と同じ顔で並ぶ。もう一度書けば印は戻る。
+  bool isMarked(String word) =>
+      _all.any((attempt) => attempt.word == word && attempt.marked);
 
   /// 語ごとのまとめ。最後に書いたのが新しい順。
   ///
@@ -109,8 +112,10 @@ class WordAttemptStore extends ChangeNotifier {
   List<WordHistory> get byWord {
     final counts = <String, int>{};
     final last = <String, DateTime>{};
+    final marked = <String, bool>{};
     for (final attempt in _all) {
       counts[attempt.word] = (counts[attempt.word] ?? 0) + 1;
+      marked[attempt.word] = (marked[attempt.word] ?? false) || attempt.marked;
       final at = last[attempt.word];
       if (at == null || attempt.finishedAt.isAfter(at)) {
         last[attempt.word] = attempt.finishedAt;
@@ -118,15 +123,65 @@ class WordAttemptStore extends ChangeNotifier {
     }
     return [
       for (final word in counts.keys)
-        WordHistory(word: word, count: counts[word]!, lastAt: last[word]!),
+        WordHistory(
+          word: word,
+          count: counts[word]!,
+          lastAt: last[word]!,
+          marked: marked[word]!,
+        ),
     ]..sort((a, b) => b.lastAt.compareTo(a.lastAt));
   }
 
+  /// その語の「書けた」の印だけを消す・戻す（SPEC 4.2）。
+  ///
+  /// **記録は残る。** いつ何語書けたのかは親の側に残したまま、子供の一覧から
+  /// 星だけを下ろせる。星が付いたままだと、もう一度書かせたい語を子供が
+  /// 選ばなくなる。書いた字も、書き終えた記録も、1 つも減らない。
+  Future<void> mark(String word, {required bool marked}) async {
+    final changed = [
+      for (final attempt in _all)
+        if (attempt.word == word && attempt.marked != marked)
+          attempt.withMarked(marked),
+    ];
+    await _saveMarks(changed);
+  }
+
+  /// いまの人の「書けた」の印をぜんぶ消す。記録は残る。
+  Future<void> clearMarks() async {
+    final changed = [
+      for (final attempt in _all)
+        if (attempt.marked) attempt.withMarked(false),
+    ];
+    await _saveMarks(changed);
+  }
+
+  Future<void> _saveMarks(List<WordAttempt> changed) async {
+    if (changed.isEmpty) return;
+    await _db.transaction((txn) async {
+      for (final attempt in changed) {
+        await _attempts.record(attempt.id).put(txn, _encode(attempt));
+      }
+    });
+    for (final attempt in changed) {
+      _all[_all.indexWhere((a) => a.id == attempt.id)] = attempt;
+    }
+    notifyListeners();
+  }
+
+  Map<String, Object?> _encode(WordAttempt attempt) => {
+    'userId': userId,
+    'word': attempt.word,
+    'sampleIds': attempt.sampleIds,
+    'finishedAt': attempt.finishedAt.millisecondsSinceEpoch,
+    'marked': attempt.marked,
+  };
+
   /// その語の履歴を消す（SPEC 4.2）。
   ///
-  /// **書いた字は消えない。** 消えるのは「この語を書き終えた」という印だけで、
+  /// **書いた字は消えない。** 消えるのは「この語を書き終えた」という記録だけで、
   /// 1 字ずつの記録は [SampleStore] にそのまま残る（SPEC 4.1）。
-  /// 星が付いたままだと、もう一度書かせたい語を子供が選ばなくなる。
+  ///
+  /// 星を下ろしたいだけなら [mark] を使う。記録を残したまま印だけ消える。
   Future<void> removeWord(String word) async {
     final ids = [
       for (final attempt in _all)
@@ -154,9 +209,13 @@ class WordHistory {
     required this.word,
     required this.count,
     required this.lastAt,
+    required this.marked,
   });
 
   final String word;
   final int count;
   final DateTime lastAt;
+
+  /// 子供の一覧に「書けた」の印（星）が出ているか（SPEC 4.2）。
+  final bool marked;
 }

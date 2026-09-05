@@ -225,6 +225,7 @@ class WordAttempt {
     required this.word,
     required this.sampleIds,
     required this.finishedAt,
+    this.marked = true,
   });
 
   final String id;
@@ -237,6 +238,23 @@ class WordAttempt {
   final List<String> sampleIds;
 
   final DateTime finishedAt;
+
+  /// 子供の一覧に「書けた」の印（星）を出すか（SPEC 4.2）。
+  ///
+  /// 印だけを伏せられるようにしてある。星が付いたままだと、もう一度
+  /// 書かせたい語を子供が選ばなくなる。かといって記録ごと消すと、
+  /// いつ何語書けたのかが親の側から消える。**記録は残して印だけ消す。**
+  ///
+  /// もう一度その語を書けば、新しい記録の印が立って星は戻る。
+  final bool marked;
+
+  WordAttempt withMarked(bool marked) => WordAttempt(
+    id: id,
+    word: word,
+    sampleIds: sampleIds,
+    finishedAt: finishedAt,
+    marked: marked,
+  );
 }
 
 extension on String {

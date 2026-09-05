@@ -138,9 +138,12 @@ class _CollectionScreenState extends State<CollectionScreen> {
   /// いま書ける語の数。集める文字種に無い字を含む語は数えない（SPEC 7.4）。
   int get _wordCount => _writableWords.length;
 
-  /// そのうち、最後まで書けたことのある語の数。
+  /// そのうち、「書けた」の印が出ている語の数。
+  ///
+  /// 印を伏せた語は数えない（SPEC 4.2）。子供の一覧で星が消えているのに
+  /// 数だけ残ると、どちらが本当なのか分からなくなる。
   int get _wordsDone => _writableWords
-      .where((word) => session.attempts.countOf(word.text) > 0)
+      .where((word) => session.attempts.isMarked(word.text))
       .length;
 
   List<Word> get _writableWords =>

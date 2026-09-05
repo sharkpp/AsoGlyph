@@ -6,8 +6,13 @@ import 'admin_screen.dart' show formatDate;
 
 /// 書いたことばの記録（SPEC 4.2）。おうちの人の画面に置く。
 ///
-/// 消せるのは「この語を書き終えた」という印だけ。**書いた字は消えない**
-/// （SPEC 4.1）。星が付いたままだと、もう一度書かせたい語を子供が選ばなくなる。
+/// 消せるのは「この語を書き終えた」という記録だけ。**書いた字は消えない**
+/// （SPEC 4.1）。
+///
+/// 消し方は 2 つある。**星だけ下ろす**のと、**記録ごと消す**の。星が
+/// 付いたままだと、もう一度書かせたい語を子供が選ばなくなる。かといって
+/// 記録ごと消すと、いつ何語書けたのかが親の側からも消える。書けた記録は
+/// 残したまま星だけ下ろせるようにしてある。もう一度書けば星は戻る。
 ///
 /// 記録は書くたびに増えていくので、**高さを止めて中を送らせる**。伸びるままに
 /// すると、この 1 節だけで画面が埋まり、下にある版やフォントの出口まで
@@ -36,7 +41,8 @@ class WordHistorySection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '消えるのは「書けた」という印だけです。書いた字は消えません。'
+          '書いた字は消えません。星を下ろすと記録は残したまま、'
+          '子供の一覧では「まだ書いていない語」になります。'
           '（${history.length} 語）',
           style: const TextStyle(color: Color(0xff9c948a)),
         ),
@@ -70,12 +76,36 @@ class WordHistorySection extends StatelessWidget {
                       style: const TextStyle(fontSize: 18),
                     ),
                     subtitle: Text(
-                      '${entry.count} 回 ・ ${formatDate(entry.lastAt)}',
+                      '${entry.count} 回 ・ ${formatDate(entry.lastAt)}'
+                      '${entry.marked ? '' : ' ・ 星なし'}',
                     ),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.close),
-                      tooltip: 'この ことばの記録を消す',
-                      onPressed: () => session.attempts.removeWord(entry.word),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 星だけを下ろす。記録は残る（SPEC 4.2）。
+                        // 押し間違いは、同じ印で戻せる。
+                        IconButton(
+                          icon: Icon(
+                            entry.marked ? Icons.star : Icons.star_border,
+                            color: entry.marked
+                                ? const Color(0xffe0b400)
+                                : const Color(0xff9c948a),
+                          ),
+                          tooltip: entry.marked
+                              ? '「書けた」の星だけ下ろす（記録は残る）'
+                              : '「書けた」の星を戻す',
+                          onPressed: () => session.attempts.mark(
+                            entry.word,
+                            marked: !entry.marked,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          tooltip: 'この ことばの記録を消す',
+                          onPressed: () =>
+                              session.attempts.removeWord(entry.word),
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -83,13 +113,53 @@ class WordHistorySection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () => _clear(context),
-          icon: const Icon(Icons.delete_sweep_outlined),
-          label: const Text('ぜんぶ消す'),
+        // 星だけ下ろすほうを先に置く。取り返しの付く側から並べる。
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: history.any((entry) => entry.marked)
+                  ? () => _clearMarks(context)
+                  : null,
+              icon: const Icon(Icons.star_border),
+              label: const Text('星をぜんぶ下ろす'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _clear(context),
+              icon: const Icon(Icons.delete_sweep_outlined),
+              label: const Text('ぜんぶ消す'),
+            ),
+          ],
         ),
       ],
     );
+  }
+
+  /// 星だけをまとめて下ろす（SPEC 4.2）。記録は 1 つも減らない。
+  Future<void> _clearMarks(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${session.current.displayName} の星を下ろしますか？'),
+        content: const Text(
+          '子供の一覧から「書けた」の星だけを下ろします。'
+          '書けた記録は残るので、いつ何語書けたかはここで見られます。'
+          'もう一度書けば星は戻ります。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('やめる'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('下ろす'),
+          ),
+        ],
+      ),
+    );
+    if (ok ?? false) await session.attempts.clearMarks();
   }
 
   Future<void> _clear(BuildContext context) async {
@@ -98,7 +168,7 @@ class WordHistorySection extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: Text('${session.current.displayName} の記録を消しますか？'),
         content: const Text(
-          '「このことばを書けた」という印だけを消します。'
+          '「このことばを書けた」という記録を消します。'
           '集めた字も版も消えません。',
         ),
         actions: [
