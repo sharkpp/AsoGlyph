@@ -1,3 +1,4 @@
+import 'package:asoglyph/model/char_set.dart';
 import 'package:asoglyph/word/word_book_codec.dart';
 import 'package:asoglyph/word/word_image.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,6 +74,21 @@ words:
       expect(book.words.single.reading, 'ばす');
     });
 
+    test('濁点が分かれた語は、1 字にまとめて読む', () {
+      // macOS のファイル名から写すと、ブ が フ＋゛ の 2 字で入ってくる。
+      // そのままでは どの文字種の字とも一致せず、一覧から消える。
+      final book = parseWordBookYaml(
+        'words:\n  - {text: "[犬狼怪獣]フ\u3099ラック", reading: "ふ\u3099らっく"}\n',
+        id: 'test',
+        fallbackName: 'x',
+      );
+
+      final word = book.words.single;
+      expect(word.text, '[犬狼怪獣]ブラック');
+      expect(word.reading, 'ぶらっく');
+      expect(word.isWritable(CharSet.katakana.chars.toSet()), isTrue);
+    });
+
     test('ひらがなにならない読みは、そう言って断る', () {
       expect(
         () => parseWordBookYaml(
@@ -134,6 +150,17 @@ words:
       expect(book.words.map((word) => word.text), ['ねこ', 'りんご']);
       // タグはカンマで書けない（列の区切りに使われている）。空白で分ける。
       expect(book.words.last.tags, ['たべもの', 'くだもの']);
+    });
+
+    test('濁点が分かれた語は、1 字にまとめて読む', () {
+      final book = parseWordBookCsv(
+        'ハ\u3099ス,は\u3099す\n',
+        id: 'test',
+        name: 'のりもの',
+      );
+
+      expect(book.words.single.text, 'バス');
+      expect(book.words.single.reading, 'ばす');
     });
 
     test('見出しが無くても読める', () {

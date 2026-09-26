@@ -13,6 +13,7 @@ import '../store/word_book_store.dart';
 import '../word/reading.dart';
 import '../word/word_book_export.dart';
 import '../word/word_image.dart';
+import '../word/word_text.dart';
 import 'file_types.dart';
 import 'reading_input.dart';
 import 'word_book_section.dart';
@@ -485,7 +486,7 @@ class _WordDialogState extends State<_WordDialog> {
 
   /// いま書かせることになる字。かっこの外だけ。
   List<String> get _writable =>
-      Word(text: _text.text.trim(), reading: '').chars;
+      Word(text: toWordText(_text.text), reading: '').chars;
 
   @override
   void dispose() {
@@ -668,7 +669,7 @@ class _WordDialogState extends State<_WordDialog> {
         ),
         FilledButton(
           onPressed: () {
-            final word = _text.text.trim();
+            final word = toWordText(_text.text);
             // 書かせる字が 1 つも無い語は、練習に出しようがない。
             if (word.isEmpty || _writable.isEmpty) return;
             // 読みを書かなかったら、ことばをそのまま読む。かなの語では
