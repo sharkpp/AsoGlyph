@@ -33,6 +33,7 @@ void main() {
   Future<void> pumpScreen(
     WidgetTester tester, {
     PracticeMode mode = PracticeMode.copy,
+    String? book,
   }) async {
     // モードは人ごとに覚えている（SPEC 4.4）。
     await tester.runAsync(
@@ -48,6 +49,12 @@ void main() {
           session: session,
           speaker: speaker,
           strokeOrders: strokeOrders,
+          // 1 冊だけ割り振っていればその単語帳、でなければ ひらがなのことば。
+          bookId: book != null
+              ? session.books.all.firstWhere((b) => b.name == book).id
+              : session.current.wordBooks.length == 1
+              ? session.current.wordBooks.single
+              : session.books.all.firstWhere((b) => b.name == 'ひらがなのことば').id,
         ),
       ),
     );
@@ -70,12 +77,15 @@ void main() {
         () => session.users.save(session.current.copyWith(collecting: sets)),
       );
 
-  testWidgets('同梱の単語帳が並ぶ', (tester) async {
-    await useOnly(tester, 'ひらがなのことば');
+  testWidgets('開いた単語帳の名前を見出しに出し、その語を並べる', (tester) async {
     await pumpScreen(tester);
 
-    expect(find.text('ひらがなのことば'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('ひらがなのことば')),
+      findsOneWidget,
+    );
     expect(find.text('ねこ'), findsOneWidget);
+    expect(find.text('バス'), findsNothing, reason: 'ほかの単語帳の語は出さない');
   });
 
   testWidgets('絵の無い語は、字の下に空きができない', (tester) async {
@@ -91,39 +101,32 @@ void main() {
   });
 
   testWidgets('集める文字種で書けない語は出さない', (tester) async {
-    await collectOnly(tester, {CharSet.hiragana});
+    await collectOnly(tester, {CharSet.hiragana, CharSet.katakana});
+    await tester.runAsync(() async {
+      final mixed = await session.books.add(
+        const WordBook(
+          id: '',
+          name: 'まぜた',
+          words: [
+            Word(text: 'ねこ', reading: 'ねこ'),
+            Word(text: 'ねこ2', reading: 'ねこに'),
+          ],
+        ),
+      );
+      await session.users.save(session.current.copyWith(wordBooks: {mixed.id}));
+    });
     await pumpScreen(tester);
 
     // 書けない字が 1 つでも混じると、その語は最後まで書けない（SPEC 7.4）。
     expect(find.text('ねこ'), findsOneWidget);
-    expect(find.text('カタカナのことば'), findsNothing);
-    expect(find.text('バス'), findsNothing);
+    expect(find.text('ねこ2'), findsNothing);
   });
 
   testWidgets('書ける語が 1 つも無ければ、そのことを言う', (tester) async {
-    // どの単語帳もこの人には割り振られていない状態にする。
-    await tester.runAsync(
-      () => session.users.save(session.current.copyWith(wordBooks: {'none'})),
-    );
+    await collectOnly(tester, {CharSet.digits});
     await pumpScreen(tester);
 
     expect(find.textContaining('書ける語がありません'), findsOneWidget);
-  });
-
-  testWidgets('この人に割り振られた単語帳だけを出す', (tester) async {
-    final hiragana = session.books.all
-        .firstWhere((book) => book.name == 'ひらがなのことば')
-        .id;
-    await tester.runAsync(
-      () => session.users.save(
-        session.current.copyWith(wordBooks: {hiragana}),
-      ),
-    );
-    await pumpScreen(tester);
-
-    // 上の子には漢字入りの語、下の子にはひらがなの語、という使い分け（SPEC 7.4）。
-    expect(find.text('ひらがなのことば'), findsOneWidget);
-    expect(find.text('カタカナのことば'), findsNothing);
   });
 
   testWidgets('語を書くと、1 字ずつ書かせて履歴に残る', (tester) async {
@@ -250,10 +253,7 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.ancestor(
-          of: find.text('ねこ'),
-          matching: find.byType(InkWell),
-        ),
+        of: find.ancestor(of: find.text('ねこ'), matching: find.byType(InkWell)),
         matching: find.byIcon(Icons.star),
       ),
       findsOneWidget,
@@ -273,10 +273,7 @@ void main() {
     expect(session.attempts.countOf('ねこ'), 1);
     expect(
       find.descendant(
-        of: find.ancestor(
-          of: find.text('ねこ'),
-          matching: find.byType(InkWell),
-        ),
+        of: find.ancestor(of: find.text('ねこ'), matching: find.byType(InkWell)),
         matching: find.byIcon(Icons.star),
       ),
       findsNothing,
@@ -288,7 +285,9 @@ void main() {
     const first = ['ねこ', 'いぬ', 'うさぎ'];
 
     Finder lockOn(String text) => find.descendant(
-      of: find.ancestor(of: find.text(text), matching: find.byType(Stack)).first,
+      of: find
+          .ancestor(of: find.text(text), matching: find.byType(Stack))
+          .first,
       matching: find.byIcon(Icons.lock),
     );
 
@@ -304,7 +303,10 @@ void main() {
       for (final text in first.take(2)) {
         expect(
           find.descendant(
-            of: find.ancestor(of: find.text(text), matching: find.byType(InkWell)),
+            of: find.ancestor(
+              of: find.text(text),
+              matching: find.byType(InkWell),
+            ),
             matching: find.byIcon(Icons.lock),
           ),
           findsNothing,
@@ -368,9 +370,7 @@ void main() {
         ),
       );
       // ほかの単語帳を出さないようにして、この語だけを並べる。
-      await session.users.save(
-        session.current.copyWith(wordBooks: {book.id}),
-      );
+      await session.users.save(session.current.copyWith(wordBooks: {book.id}));
     });
     await pumpScreen(tester);
     await tester.pumpAndSettle();
@@ -385,15 +385,11 @@ void main() {
         const WordBook(
           id: '',
           name: 'ヒーロー',
-          words: [
-            Word(text: '[ウルトラマン]オメガ', reading: 'うるとらまんおめが'),
-          ],
+          words: [Word(text: '[ウルトラマン]オメガ', reading: 'うるとらまんおめが')],
         ),
       );
       // ほかの単語帳を出さないようにして、この語だけを並べる。
-      await session.users.save(
-        session.current.copyWith(wordBooks: {hero.id}),
-      );
+      await session.users.save(session.current.copyWith(wordBooks: {hero.id}));
     });
     await collectOnly(tester, {CharSet.katakana});
     await pumpScreen(tester);

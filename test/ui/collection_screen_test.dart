@@ -13,6 +13,7 @@ import 'package:asoglyph/ui/captioned_button.dart';
 import 'package:asoglyph/ui/collection_screen.dart';
 import 'package:asoglyph/ui/mode_bar.dart';
 import 'package:asoglyph/ui/user_picker.dart';
+import 'package:asoglyph/ui/word_screen.dart';
 import 'package:asoglyph/ui/writing_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,7 +86,7 @@ void main() {
     String label,
     PracticeMode mode,
   ) async {
-    await tester.tap(find.text('ひらがな'));
+    await tester.tap(find.text('ひらがなを かこう'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(CharTile, 'か'));
     await tester.pumpAndSettle();
@@ -105,7 +106,7 @@ void main() {
   String countOf(WidgetTester tester, String label) => tester
       .widget<Text>(
         find.descendant(
-          of: find.widgetWithText(CharSetRing, label),
+          of: find.widgetWithText(CharSetRing, '$labelを かこう'),
           matching: find.textContaining('/'),
         ),
       )
@@ -117,7 +118,7 @@ void main() {
     String label,
     String char,
   ) async {
-    await tester.tap(find.text(label));
+    await tester.tap(find.text('$labelを かこう'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(CharTile, char));
     await tester.pumpAndSettle();
@@ -129,7 +130,7 @@ void main() {
 
     // 束の名前が全部見えていること。一覧はここから枝分かれする。
     for (final charSet in CharSet.values) {
-      expect(find.text(charSet.label), findsOneWidget);
+      expect(find.text(charSetTitle(charSet)), findsOneWidget);
       expect(countOf(tester, charSet.label), '0 / ${charSet.chars.length}');
     }
   });
@@ -155,11 +156,15 @@ void main() {
   testWidgets('文字種を開くとその束の字が並ぶ', (tester) async {
     await pumpScreen(tester);
 
-    await tester.tap(find.text('カタカナ'));
+    await tester.tap(find.text('カタカナを かこう'));
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(CharTile, 'ア'), findsOneWidget);
-    expect(find.widgetWithText(CharTile, 'あ'), findsNothing, reason: '別の束は混ざらない');
+    expect(
+      find.widgetWithText(CharTile, 'あ'),
+      findsNothing,
+      reason: '別の束は混ざらない',
+    );
   });
 
   testWidgets('字をタップするとその字の書き取りに入る', (tester) async {
@@ -223,9 +228,7 @@ void main() {
     expect(session.current.practiceMode, PracticeMode.copy, reason: '別の人は既定');
 
     await chooseMode(tester, 'じぶんで', PracticeMode.free);
-    await tester.runAsync(
-      () => session.switchTo(session.users.all.first.id),
-    );
+    await tester.runAsync(() => session.switchTo(session.users.all.first.id));
     await tester.pumpAndSettle();
 
     expect(session.current.practiceMode, PracticeMode.trace);
@@ -258,9 +261,9 @@ void main() {
     );
     await pumpScreen(tester);
 
-    expect(find.text('ひらがな'), findsOneWidget);
-    expect(find.text('カタカナ'), findsNothing);
-    expect(find.text('すうじ'), findsNothing);
+    expect(find.text('ひらがなを かこう'), findsOneWidget);
+    expect(find.text('カタカナを かこう'), findsNothing);
+    expect(find.text('すうじを かこう'), findsNothing);
   });
 
   testWidgets('1 人しかいないうちは、人の切り替えを出さない', (tester) async {
@@ -373,9 +376,7 @@ void main() {
           ],
         ),
       );
-      await session.users.save(
-        session.current.copyWith(wordBooks: {book.id}),
-      );
+      await session.users.save(session.current.copyWith(wordBooks: {book.id}));
     });
 
     final speaker = RecordingSpeaker();
@@ -513,6 +514,86 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
+  });
+
+  group('単語帳のフォルダ', () {
+    /// 割り振る単語帳を名前で絞る。
+    Future<void> useOnly(WidgetTester tester, Set<String> names) =>
+        tester.runAsync(
+          () => session.users.save(
+            session.current.copyWith(
+              wordBooks: {
+                for (final book in session.books.all)
+                  if (names.contains(book.name)) book.id,
+              },
+            ),
+          ),
+        );
+
+    testWidgets('単語帳ごとにフォルダが並ぶ', (tester) async {
+      await useOnly(tester, {'ひらがなのことば', 'カタカナのことば'});
+      await pumpScreen(tester);
+
+      // 語を 1 枚に全部並べると、単語帳が増えるほど目の前の語を探せなくなる。
+      expect(find.text('ひらがなのことば'), findsOneWidget);
+      expect(find.text('カタカナのことば'), findsOneWidget);
+      expect(find.text('すうじのことば'), findsNothing, reason: '割り振っていない');
+    });
+
+    testWidgets('おまかせ・単語帳・文字種の順に並ぶ', (tester) async {
+      await useOnly(tester, {'ひらがなのことば'});
+      await pumpScreen(tester);
+
+      final practice = tester.getRect(find.text('おまかせで かく'));
+      final folder = tester.getRect(find.text('ひらがなのことば'));
+      final chars = tester.getRect(find.text('ひらがなを かこう'));
+      expect(practice.top, lessThan(folder.top));
+      expect(folder.top, lessThan(chars.top));
+    });
+
+    testWidgets('フォルダには星の付いた語の数を出す', (tester) async {
+      await useOnly(tester, {'ひらがなのことば'});
+      await tester.runAsync(
+        () => session.attempts.finish(word: 'ねこ', sampleIds: ['a', 'b']),
+      );
+      await pumpScreen(tester);
+
+      final total = session.books.all
+          .firstWhere((book) => book.name == 'ひらがなのことば')
+          .words
+          .length;
+      expect(find.text('1 / $total'), findsOneWidget);
+    });
+
+    testWidgets('フォルダを開くと、その単語帳の語が並び、名前を声で言う', (tester) async {
+      final speaker = RecordingSpeaker();
+      await useOnly(tester, {'ひらがなのことば', 'カタカナのことば'});
+      await pumpScreen(tester, speaker: speaker);
+
+      await tester.tap(find.text('ひらがなのことば'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WordScreen), findsOneWidget);
+      expect(find.text('ねこ'), findsOneWidget);
+      expect(find.text('バス'), findsNothing);
+      // 字が読めない子にも、どのフォルダを開いたかが分かる（SPEC 2）。
+      expect(speaker.spoken.last, 'ひらがなのことば');
+    });
+
+    testWidgets('書ける語が無ければ、おまかせもフォルダも出さない', (tester) async {
+      await tester.runAsync(
+        () => session.users.save(
+          session.current.copyWith(
+            collecting: {CharSet.digits},
+            wordBooks: {'none'},
+          ),
+        ),
+      );
+      await pumpScreen(tester);
+
+      expect(find.text('おまかせで かく'), findsNothing);
+      expect(find.text('すうじを かこう'), findsOneWidget);
+    });
   });
 
   testWidgets('トップ画面にはモードの切り替えを置かない', (tester) async {

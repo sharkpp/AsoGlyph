@@ -81,10 +81,22 @@ class CharSetScreen extends StatelessWidget {
 /// 字がまだ読めない子には「ひらがな」の文字列は手がかりにならない。
 /// あ・ア・0 のほうが、どの束かを見分ける印になる。
 class CharSetRing extends StatelessWidget {
-  const CharSetRing({super.key, required this.charSet, required this.store});
+  const CharSetRing({
+    super.key,
+    required this.charSet,
+    required this.store,
+    this.title,
+    this.compact = false,
+  });
 
   final CharSet charSet;
   final SampleStore store;
+
+  /// 名前の代わりに出す字。省くと文字種の名前。
+  final String? title;
+
+  /// 小さく出すか（トップ画面の「〇〇を かこう」）。
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -92,11 +104,13 @@ class CharSetRing extends StatelessWidget {
     final total = charSet.chars.length;
     final scheme = Theme.of(context).colorScheme;
 
+    final ring = compact ? 44.0 : 56.0;
+
     return Row(
       children: [
         SizedBox(
-          width: 56,
-          height: 56,
+          width: ring,
+          height: ring,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -108,7 +122,7 @@ class CharSetRing extends StatelessWidget {
               Text(
                 charSet.chars.first,
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: compact ? 20 : 24,
                   height: 1,
                   color: collected == 0
                       ? const Color(0xff9c948a)
@@ -118,15 +132,45 @@ class CharSetRing extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 16),
-        Text(
-          charSet.label,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          '$collected / $total',
-          style: const TextStyle(color: Color(0xff9c948a)),
+        SizedBox(width: compact ? 12 : 16),
+        Flexible(
+          child: compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title ?? charSet.label,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '$collected / $total',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xff9c948a),
+                      ),
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Text(
+                      title ?? charSet.label,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      '$collected / $total',
+                      style: const TextStyle(color: Color(0xff9c948a)),
+                    ),
+                  ],
+                ),
         ),
       ],
     );

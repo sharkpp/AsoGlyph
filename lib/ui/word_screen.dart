@@ -6,10 +6,11 @@ import '../model/word.dart';
 import '../practice/question_picker.dart';
 import '../store/session.dart';
 import '../store/word_book_store.dart';
+import 'captioned_button.dart';
 import 'practice_session.dart';
 import 'word_image_view.dart';
 
-/// 単語で練習する画面（SPEC 7.4）。
+/// 単語帳 1 冊の中の語を並べる画面（SPEC 7.4）。トップ画面のフォルダから開く。
 ///
 /// 単語帳は「練習用の文字列の供給源」であって、意味を教えるためのものでは
 /// ない。ここで選んだ語を 1 字ずつ書いていく。
@@ -19,57 +20,49 @@ class WordScreen extends StatelessWidget {
     required this.session,
     required this.speaker,
     required this.strokeOrders,
+    required this.bookId,
   });
 
   final Session session;
   final Speaker speaker;
   final StrokeOrderLibrary strokeOrders;
 
+  /// 開いた単語帳。
+  final String bookId;
+
   WordBookStore get books => session.books;
+
+  /// 開いた単語帳。管理画面で消されたら null。
+  WordBook? get _book =>
+      books.all.where((book) => book.id == bookId).firstOrNull;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xfffaf7f0),
-        leading: IconButton(
-          iconSize: 32,
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
+    return AnimatedBuilder(
+      animation: Listenable.merge([books, session.attempts, session]),
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(
+          backgroundColor: const Color(0xfffaf7f0),
+          toolbarHeight: 76,
+          leadingWidth: BackCaptionButton.width,
+          leading: const BackCaptionButton(),
+          title: Text(_book?.name ?? ''),
         ),
-        title: const Text('ことば'),
-      ),
-      body: SafeArea(
-        child: AnimatedBuilder(
-          animation: Listenable.merge([books, session.attempts, session]),
-          builder: (context, _) => _buildBody(context),
-        ),
+        body: SafeArea(child: _buildBody(context)),
       ),
     );
   }
 
   Widget _buildBody(BuildContext context) {
-    // 出すのはその人に割り振られた単語帳だけ（SPEC 7.4）。
+    final book = _book;
     final chars = collectableChars(session.current);
-    final shown = [
-      for (final book in books.all)
-        if (session.current.uses(book.id))
-          (
-            book,
-            book.words.where((word) => word.isWritable(chars)).toList(),
-            {
-              for (final word in openIn(
-                book,
-                chars,
-                unlocked: session.settings.wordUnlock,
-                written: session.attempts.hasWritten,
-              ))
-                word.text,
-            },
-          ),
-    ].where((entry) => entry.$2.isNotEmpty).toList();
+    final words = [
+      if (book != null)
+        for (final word in book.words)
+          if (word.isWritable(chars)) word,
+    ];
 
-    if (shown.isEmpty) {
+    if (book == null || words.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(32),
@@ -83,47 +76,45 @@ class WordScreen extends StatelessWidget {
       );
     }
 
+    final open = {
+      for (final word in openIn(
+        book,
+        chars,
+        unlocked: session.settings.wordUnlock,
+        written: session.attempts.hasWritten,
+      ))
+        word.text,
+    };
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        for (final (book, words, open) in shown) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              book.name,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-          ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final word in words)
-                _WordTile(
-                  word: word,
-                  books: books,
-                  // 印を伏せた語は、まだ書いていない語と同じ顔で並ぶ
-                  // （SPEC 4.2）。記録そのものは残っている。
-                  done: session.attempts.isMarked(word.text),
-                  locked: !open.contains(word.text),
-                  onTap: open.contains(word.text)
-                      ? () => practiceWord(
-                          context,
-                          word: word,
-                          session: session,
-                          speaker: speaker,
-                          strokeOrders: strokeOrders,
-                        )
-                      // 字が読めない子には、鍵の印だけでは何のことか
-                      // 分からない。押したら声で言う（SPEC 2）。
-                      : () => speaker.speak(
-                          'まだ ひらいていないよ。ほかの ことばを かくと ひらくよ',
-                        ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 24),
-        ],
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final word in words)
+              _WordTile(
+                word: word,
+                books: books,
+                // 印を伏せた語は、まだ書いていない語と同じ顔で並ぶ
+                // （SPEC 4.2）。記録そのものは残っている。
+                done: session.attempts.isMarked(word.text),
+                locked: !open.contains(word.text),
+                onTap: open.contains(word.text)
+                    ? () => practiceWord(
+                        context,
+                        word: word,
+                        session: session,
+                        speaker: speaker,
+                        strokeOrders: strokeOrders,
+                      )
+                    // 字が読めない子には、鍵の印だけでは何のことか
+                    // 分からない。押したら声で言う（SPEC 2）。
+                    : () => speaker.speak('まだ ひらいていないよ。ほかの ことばを かくと ひらくよ'),
+              ),
+          ],
+        ),
       ],
     );
   }

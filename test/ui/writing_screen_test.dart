@@ -109,7 +109,11 @@ void main() {
     }
 
     /// かきじゅんの面で、いまの字の [stroke] 画目を指でなぞる。
-    Future<void> traceKakijun(WidgetTester tester, String char, int stroke) async {
+    Future<void> traceKakijun(
+      WidgetTester tester,
+      String char,
+      int stroke,
+    ) async {
       final rect = tester.getRect(find.byType(KakijunView));
       final scale = rect.shortestSide / StrokeOrder.viewBox;
       final points = strokeOrders[char]!.samplePoints(stroke, 40);
@@ -159,9 +163,7 @@ void main() {
     testWidgets('大きい字は枠いっぱいに書かせる', (tester) async {
       await pumpScreen(tester, char: 'や');
 
-      final guides = tester.widgetList<WritingGuide>(
-        find.byType(WritingGuide),
-      );
+      final guides = tester.widgetList<WritingGuide>(find.byType(WritingGuide));
       expect(guides.any((guide) => guide.small), isFalse);
     });
 
@@ -169,9 +171,7 @@ void main() {
       // 「ー」は全角の幅いっぱいに引く字（SPEC 5.3）。
       await pumpScreen(tester, char: 'ー');
 
-      final guides = tester.widgetList<WritingGuide>(
-        find.byType(WritingGuide),
-      );
+      final guides = tester.widgetList<WritingGuide>(find.byType(WritingGuide));
       expect(guides.any((guide) => guide.small), isFalse);
     });
 
@@ -185,7 +185,11 @@ void main() {
       await tester.pump();
       await tapDone(tester);
 
-      expect(find.byType(StrokeOrderView), findsNothing, reason: 'お手本が字形に置き換わる');
+      expect(
+        find.byType(StrokeOrderView),
+        findsNothing,
+        reason: 'お手本が字形に置き換わる',
+      );
       final preview = tester.widget<GlyphPreview>(find.byType(GlyphPreview));
       expect(preview.contours, isNotEmpty, reason: '輪郭が起こせていない');
     });
@@ -257,7 +261,9 @@ void main() {
       // sembast はタイマを使う。疑似非同期環境では完了しないため実時間で読む。
       late Sample sample;
       await tester.runAsync(
-        () async => sample = await store.read(store.latestId('き', includeTraced: false)!),
+        () async => sample = await store.read(
+          store.latestId('き', includeTraced: false)!,
+        ),
       );
       expect(sample.strokes, hasLength(1));
       expect(sample.strokes.single.points.length, greaterThan(2));
@@ -358,7 +364,9 @@ void main() {
 
       late Sample sample;
       await tester.runAsync(
-        () async => sample = await store.read(store.latestId('き', includeTraced: false)!),
+        () async => sample = await store.read(
+          store.latestId('き', includeTraced: false)!,
+        ),
       );
       expect(sample.mode, PracticeMode.free);
     });
@@ -473,7 +481,9 @@ void main() {
 
       late Sample sample;
       await tester.runAsync(
-        () async => sample = await store.read(store.latestId('き', includeTraced: false)!),
+        () async => sample = await store.read(
+          store.latestId('き', includeTraced: false)!,
+        ),
       );
       expect(sample.strokes, hasLength(1), reason: '書きかけの画を捨てない');
       await gesture.up();
@@ -484,7 +494,9 @@ void main() {
       final rect = tester.getRect(find.byType(InkCanvas));
 
       // 端末を持つ手が画面に触れている。動かないまま。
-      final resting = await tester.startGesture(rect.topLeft + const Offset(8, 8));
+      final resting = await tester.startGesture(
+        rect.topLeft + const Offset(8, 8),
+      );
       await tester.pump();
 
       // もう一方の手で書く。
@@ -578,9 +590,8 @@ void main() {
     testWidgets('なぞり書きは、1 画引くごとに下敷きが減る', (tester) async {
       await pumpScreen(tester, char: 'き', mode: PracticeMode.trace);
 
-      StrokeOrderView guide() => tester
-          .widgetList<StrokeOrderView>(find.byType(StrokeOrderView))
-          .last;
+      StrokeOrderView guide() =>
+          tester.widgetList<StrokeOrderView>(find.byType(StrokeOrderView)).last;
       expect(guide().order.strokeCount, 4, reason: 'き は 4 画');
       expect(guide().from, 0);
 
@@ -599,9 +610,8 @@ void main() {
     testWidgets('引いている最中は、ペンが進んだぶんだけ下敷きが消える', (tester) async {
       await pumpScreen(tester, char: 'き', mode: PracticeMode.trace);
 
-      StrokeOrderView guide() => tester
-          .widgetList<StrokeOrderView>(find.byType(StrokeOrderView))
-          .last;
+      StrokeOrderView guide() =>
+          tester.widgetList<StrokeOrderView>(find.byType(StrokeOrderView)).last;
       expect(guide().erased, 0);
 
       // 引いている途中で止める。
@@ -641,9 +651,8 @@ void main() {
         traceErases: false,
       );
 
-      StrokeOrderView guide() => tester
-          .widgetList<StrokeOrderView>(find.byType(StrokeOrderView))
-          .last;
+      StrokeOrderView guide() =>
+          tester.widgetList<StrokeOrderView>(find.byType(StrokeOrderView)).last;
 
       // 引いている最中も減らない。線を追うだけで手一杯の子は、消えると
       // 引く先を見失う（SPEC 7.1）。
@@ -703,7 +712,10 @@ void main() {
         // 書いてみてから替えるほうが、書く前に選ばせるより自然に進む（SPEC 7.1）。
         for (final label in ['かきじゅん', 'なぞる', 'おてほん', 'じぶんで']) {
           expect(
-            find.descendant(of: find.byType(ModeBar), matching: find.text(label)),
+            find.descendant(
+              of: find.byType(ModeBar),
+              matching: find.text(label),
+            ),
             findsOneWidget,
           );
         }
@@ -718,7 +730,11 @@ void main() {
         expect(chosen, [PracticeMode.trace]);
         // 案内と字を 1 つの声にまとめる。分けると後ろが前を切る。
         expect(speaker.spoken.last, 'なぞって かこう。あ を かいてね');
-        expect(find.byType(StrokeOrderView), findsNWidgets(2), reason: '下敷きが出る');
+        expect(
+          find.byType(StrokeOrderView),
+          findsNWidgets(2),
+          reason: '下敷きが出る',
+        );
       });
 
       testWidgets('書いたときのモードで記録される', (tester) async {
@@ -862,7 +878,11 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.byType(DoneMark), findsOneWidget, reason: 'まだ書いていない字には付けない');
+        expect(
+          find.byType(DoneMark),
+          findsOneWidget,
+          reason: 'まだ書いていない字には付けない',
+        );
       });
     });
 
@@ -904,7 +924,10 @@ void main() {
         await pumpScreen(tester);
 
         expect(
-          find.descendant(of: find.byType(AppBar), matching: find.byType(ModeBar)),
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.byType(ModeBar),
+          ),
           findsOneWidget,
         );
         // 書き取り面は高さいっぱいに取る。
@@ -917,7 +940,10 @@ void main() {
         await pumpScreen(tester);
 
         expect(
-          find.descendant(of: find.byType(AppBar), matching: find.byType(ModeBar)),
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.byType(ModeBar),
+          ),
           findsNothing,
         );
         expect(find.byType(ModeBar), findsOneWidget);
