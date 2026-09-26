@@ -39,7 +39,7 @@ Future<void> practiceSession(
     final words = pickWords(
       session.current,
       session.samples,
-      session.books.all,
+      openWordsOf(session),
       chars: _praiseChars,
     );
     // 出す語が無ければ、続けようがない。
@@ -65,6 +65,16 @@ Future<void> practiceSession(
     if (written > 0) await speaker.speak('いっぱい かけたね！');
   }
 }
+
+/// その人がいまひらいている語（SPEC 7.4）。
+///
+/// 何語ひらくかは全体の設定、書いたかどうかはその人の記録で決まる。
+List<Word> openWordsOf(Session session) => openWords(
+  session.current,
+  session.books.all,
+  unlocked: session.settings.wordUnlock,
+  written: session.attempts.hasWritten,
+);
 
 /// 語を書き終えたときの結末。
 enum WordOutcome {

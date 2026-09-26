@@ -50,13 +50,23 @@ class WordScreen extends StatelessWidget {
 
   Widget _buildBody(BuildContext context) {
     // 出すのはその人に割り振られた単語帳だけ（SPEC 7.4）。
-    final writable = writableWords(session.current, books.all).map(
-      (word) => word.text,
-    ).toSet();
+    final chars = collectableChars(session.current);
     final shown = [
       for (final book in books.all)
         if (session.current.uses(book.id))
-          (book, book.words.where((word) => writable.contains(word.text)).toList()),
+          (
+            book,
+            book.words.where((word) => word.isWritable(chars)).toList(),
+            {
+              for (final word in openIn(
+                book,
+                chars,
+                unlocked: session.settings.wordUnlock,
+                written: session.attempts.hasWritten,
+              ))
+                word.text,
+            },
+          ),
     ].where((entry) => entry.$2.isNotEmpty).toList();
 
     if (shown.isEmpty) {
@@ -76,7 +86,7 @@ class WordScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        for (final (book, words) in shown) ...[
+        for (final (book, words, open) in shown) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
@@ -95,13 +105,20 @@ class WordScreen extends StatelessWidget {
                   // 印を伏せた語は、まだ書いていない語と同じ顔で並ぶ
                   // （SPEC 4.2）。記録そのものは残っている。
                   done: session.attempts.isMarked(word.text),
-                  onTap: () => practiceWord(
-                    context,
-                    word: word,
-                    session: session,
-                    speaker: speaker,
-                    strokeOrders: strokeOrders,
-                  ),
+                  locked: !open.contains(word.text),
+                  onTap: open.contains(word.text)
+                      ? () => practiceWord(
+                          context,
+                          word: word,
+                          session: session,
+                          speaker: speaker,
+                          strokeOrders: strokeOrders,
+                        )
+                      // 字が読めない子には、鍵の印だけでは何のことか
+                      // 分からない。押したら声で言う（SPEC 2）。
+                      : () => speaker.speak(
+                          'まだ ひらいていないよ。ほかの ことばを かくと ひらくよ',
+                        ),
                 ),
             ],
           ),
@@ -118,6 +135,7 @@ class _WordTile extends StatelessWidget {
     required this.word,
     required this.books,
     required this.done,
+    required this.locked,
     required this.onTap,
   });
 
@@ -127,14 +145,23 @@ class _WordTile extends StatelessWidget {
   /// 最後まで書けたことがあるか。
   final bool done;
 
+  /// まだひらいていないか（SPEC 7.4）。並べておくが、書けない。
+  ///
+  /// 隠さずに見せる。先に何があるかが見えていると、ひらくのが楽しみになる。
+  final bool locked;
+
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Material(
-      color: done ? scheme.primaryContainer : Colors.white,
+    final tile = Material(
+      color: locked
+          ? const Color(0xfff2efe8)
+          : done
+          ? scheme.primaryContainer
+          : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
@@ -194,6 +221,18 @@ class _WordTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!locked) return tile;
+
+    return Stack(
+      children: [
+        Opacity(opacity: 0.45, child: tile),
+        const Positioned(
+          right: 6,
+          top: 6,
+          child: Icon(Icons.lock, size: 20, color: Color(0xff9c948a)),
+        ),
+      ],
     );
   }
 }

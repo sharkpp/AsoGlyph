@@ -126,13 +126,67 @@ List<Question> questionsFor(
 /// 同じ語が複数の単語帳にあることがある（「ねこ」はどうぶつにも、はじめの
 /// 単語帳にもある）。同じ語は 1 つにまとめる。
 List<Word> writableWords(User user, List<WordBook> books) {
-  final chars = {for (final charSet in user.visibleCharSets) ...charSet.chars};
+  final chars = collectableChars(user);
   final seen = <String>{};
   return [
     for (final book in books)
       if (user.uses(book.id))
         for (final word in book.words)
           if (word.isWritable(chars) && seen.add(word.text)) word,
+  ];
+}
+
+/// その人が集めている字。
+Set<String> collectableChars(User user) => {
+  for (final charSet in user.visibleCharSets) ...charSet.chars,
+};
+
+/// 単語帳 1 冊のうち、いまひらいている語（SPEC 7.4）。書ける語だけを、並び順に。
+///
+/// **まだ書いていない語は、はじめの [unlocked] 語だけを出す。** 1 語書くと、
+/// その語は書いた語に回り、次の語がひらく。全部を最初から並べると、
+/// 4 歳には選びきれない。書いた語はずっとひらいたまま。
+///
+/// 書いたかどうかは [written] が決める（書き終えた記録があるか。星を
+/// 下ろしても記録は残るので、ひらいた語は閉じない）。[unlocked] が null なら
+/// 全部ひらく。
+List<Word> openIn(
+  WordBook book,
+  Set<String> chars, {
+  required int? unlocked,
+  required bool Function(String word) written,
+}) {
+  var fresh = 0;
+  return [
+    for (final word in book.words)
+      if (word.isWritable(chars) &&
+          (unlocked == null || written(word.text) || fresh++ < unlocked))
+        word,
+  ];
+}
+
+/// その人がいま書ける語のうち、ひらいている語（SPEC 7.4）。
+///
+/// 単語帳ごとに [openIn] で選び、同じ語は 1 つにまとめる。ある単語帳では
+/// まだひらいていない語も、別の単語帳でひらいていれば出す。
+List<Word> openWords(
+  User user,
+  List<WordBook> books, {
+  required int? unlocked,
+  required bool Function(String word) written,
+}) {
+  final chars = collectableChars(user);
+  final seen = <String>{};
+  return [
+    for (final book in books)
+      if (user.uses(book.id))
+        for (final word in openIn(
+          book,
+          chars,
+          unlocked: unlocked,
+          written: written,
+        ))
+          if (seen.add(word.text)) word,
   ];
 }
 
@@ -144,16 +198,19 @@ List<Word> writableWords(User user, List<WordBook> books) {
 /// [chars] 字ぶんに届くまで語を採る。1 セッション 3〜5 分（SPEC 7.1）に
 /// 収まる長さを、語の長さによらず一定に保つため。
 ///
+/// 選ぶのは [words] の中から。ひらいている語（[openWords]）を渡す。
+/// まだひらいていない語が出てくると、ひらく仕組みの意味が無くなる。
+///
 /// 語に出てこない字は、この導線では永久に出てこない。どの字が出てこないかは
 /// 管理画面で親に見せる（SPEC 7.6）。
 List<Word> pickWords(
   User user,
   SampleStore store,
-  List<WordBook> books, {
+  List<Word> words, {
   int chars = 5,
   Random? random,
 }) {
-  final pool = writableWords(user, books);
+  final pool = [...words];
   if (pool.isEmpty) return const [];
 
   final weights = {

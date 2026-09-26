@@ -3,6 +3,7 @@ import 'package:sembast/sembast.dart';
 
 import '../export/backup.dart';
 import '../model/user.dart';
+import 'app_settings.dart';
 import 'bundled_assets.dart';
 import 'recipe_store.dart';
 import 'sample_store.dart';
@@ -23,15 +24,18 @@ class Session extends ChangeNotifier {
     required this.recipes,
     required this.attempts,
     required this.books,
+    required this.settings,
   }) {
     // 名前・印・集める文字種が変わったことも、ここを見ていれば分かるようにする。
     // 画面ごとに users を別途購読させると、購読し忘れた画面だけ古いままになる。
     users.addListener(notifyListeners);
+    settings.addListener(notifyListeners);
   }
 
   @override
   void dispose() {
     users.removeListener(notifyListeners);
+    settings.removeListener(notifyListeners);
     super.dispose();
   }
 
@@ -50,6 +54,7 @@ class Session extends ChangeNotifier {
         assets: assets,
         preferred: _assigned(users),
       ),
+      settings: await AppSettings.open(db),
     );
   }
 
@@ -69,6 +74,9 @@ class Session extends ChangeNotifier {
   /// 必要があるから。戻す手順が 1 か所にまとまっていないと、単語帳だけ
   /// 前の中身のまま残る。
   final WordBookStore books;
+
+  /// 人を問わない設定（SPEC 7.6）。控えから戻したら読み直す。
+  final AppSettings settings;
 
   User get current => users.current;
 
@@ -100,6 +108,7 @@ class Session extends ChangeNotifier {
     await recipes.load();
     await attempts.load();
     await books.load();
+    await settings.load();
     // 控えから戻したときは、内蔵の辞書が 1 資産 2 冊になっていることがある
     // （id は端末ごとなので、控えのぶんと手元のぶんが並ぶ）。ここで寄せる。
     await books.syncBundled(preferred: _assigned(users));

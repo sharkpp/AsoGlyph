@@ -283,6 +283,74 @@ void main() {
     );
   });
 
+  group('語をひらく', () {
+    /// 並びの頭から 3 語。ひらがなのことば の並び順。
+    const first = ['ねこ', 'いぬ', 'うさぎ'];
+
+    Finder lockOn(String text) => find.descendant(
+      of: find.ancestor(of: find.text(text), matching: find.byType(Stack)).first,
+      matching: find.byIcon(Icons.lock),
+    );
+
+    testWidgets('はじめは決めた数だけひらき、あとは鍵つきで並ぶ', (tester) async {
+      await useOnly(tester, 'ひらがなのことば');
+      await tester.runAsync(() => session.settings.setWordUnlock(2));
+      await pumpScreen(tester);
+
+      // 隠さずに見せる。先に何があるかが見えていると、ひらくのが楽しみになる。
+      expect(find.text(first[2]), findsOneWidget);
+      expect(lockOn(first[2]), findsOneWidget);
+      expect(find.byIcon(Icons.lock), findsWidgets);
+      for (final text in first.take(2)) {
+        expect(
+          find.descendant(
+            of: find.ancestor(of: find.text(text), matching: find.byType(InkWell)),
+            matching: find.byIcon(Icons.lock),
+          ),
+          findsNothing,
+          reason: '$text はひらいている',
+        );
+      }
+    });
+
+    testWidgets('鍵つきの語を押しても書かせず、声でわけを言う', (tester) async {
+      await useOnly(tester, 'ひらがなのことば');
+      await tester.runAsync(() => session.settings.setWordUnlock(1));
+      await pumpScreen(tester);
+
+      await tester.tap(find.text(first[1]));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WritingScreen), findsNothing);
+      expect(speaker.spoken.last, contains('まだ ひらいていないよ'));
+    });
+
+    testWidgets('1 語書くと、次の語がひらく', (tester) async {
+      await useOnly(tester, 'ひらがなのことば');
+      await tester.runAsync(() => session.settings.setWordUnlock(1));
+      await pumpScreen(tester);
+      expect(lockOn(first[1]), findsOneWidget);
+
+      await tester.runAsync(
+        () => session.attempts.finish(word: first[0], sampleIds: ['a', 'b']),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.lock), findsWidgets);
+      await tester.tap(find.text(first[1]));
+      await tester.pumpAndSettle();
+      expect(find.byType(WritingScreen), findsOneWidget);
+    });
+
+    testWidgets('全部にすると、鍵は出ない', (tester) async {
+      await useOnly(tester, 'ひらがなのことば');
+      await tester.runAsync(() => session.settings.setWordUnlock(null));
+      await pumpScreen(tester);
+
+      expect(find.byIcon(Icons.lock), findsNothing);
+    });
+  });
+
   testWidgets('絵のある語は、絵つきで並ぶ', (tester) async {
     await tester.runAsync(() async {
       final image = await session.books.addImage(

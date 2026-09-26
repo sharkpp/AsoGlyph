@@ -4,6 +4,7 @@ import '../export/resolve_recipe.dart';
 import '../model/char_set.dart';
 import '../model/font_recipe.dart';
 import '../model/user.dart';
+import '../store/app_settings.dart';
 import '../store/passcode.dart';
 import '../store/recipe_store.dart';
 import '../store/sample_store.dart';
@@ -137,6 +138,9 @@ class AdminScreen extends StatelessWidget {
               const SizedBox(height: 24),
               const _Heading('単語帳'),
               WordBookSection(session: session),
+              const SizedBox(height: 24),
+              const _Heading('ことばのひらきかた'),
+              _WordUnlockTile(settings: session.settings),
               const SizedBox(height: 24),
               const _Heading('ことばに出てこない字'),
               MissingCharsSection(session: session),
@@ -424,6 +428,41 @@ class _PasscodeTile extends StatelessWidget {
       subtitle: Text(passcode.isSet ? whenSet : whenUnset),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => showPasscodeSettings(context, passcode),
+    );
+  }
+}
+
+/// 単語帳の語を、いくつずつひらくか（SPEC 7.4）。全員に効く。
+class _WordUnlockTile extends StatelessWidget {
+  const _WordUnlockTile({required this.settings});
+
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = settings.wordUnlock;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '単語帳ごとに、まだ書いていない語をこの数だけ出します。'
+          '1 語書くと、次の語がひらきます。書く人全員に効きます。',
+          style: TextStyle(color: Color(0xff9c948a)),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final count in AppSettings.wordUnlockChoices)
+              ChoiceChip(
+                label: Text(count == null ? 'はじめから全部' : '$count 語'),
+                selected: count == current,
+                onSelected: (_) => settings.setWordUnlock(count),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -266,6 +266,30 @@ void main() {
     expect(reopened!.current.traceThin, isTrue);
   });
 
+  testWidgets('単語帳の語をいくつずつひらくかを選べる', (tester) async {
+    await pumpScreen(tester);
+    final chip = find.widgetWithText(ChoiceChip, 'はじめから全部');
+    await tester.scrollUntilVisible(chip, 200);
+
+    // 既定は 3 語。全部を最初から並べると、4 歳には選びきれない（SPEC 7.4）。
+    expect(session.settings.wordUnlock, 3);
+
+    await tester.runAsync(() async {
+      await tester.tap(chip);
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pump();
+    expect(session.settings.wordUnlock, isNull);
+
+    // 開き直しても残る。人を問わない設定なので、人を増やしても変わらない。
+    final reopened = await tester.runAsync(() => openMemorySession(session.db));
+    expect(reopened!.settings.wordUnlock, isNull);
+    await tester.runAsync(
+      () => reopened.addUser(name: 'あに', avatar: Avatar.bird),
+    );
+    expect(reopened.settings.wordUnlock, isNull);
+  });
+
   testWidgets('下敷きの設定は、その人のぶんだけ変わる', (tester) async {
     await pumpScreen(tester);
     await tester.runAsync(() async {

@@ -79,8 +79,9 @@ void main() {
 
     test('書き直しとかかった時間も苦手さのうち', () async {
       await store.add(_written('あ', overall: 0.8));
-      await store.add(_written('い', overall: 0.8, retries: 4,
-          durationMs: 30000));
+      await store.add(
+        _written('い', overall: 0.8, retries: 4, durationMs: 30000),
+      );
 
       expect(difficultyOf('い', store), greaterThan(difficultyOf('あ', store)));
     });
@@ -164,7 +165,13 @@ void main() {
     ];
 
     test('字数のぶんだけ語を採る', () {
-      final picked = pickWords(_user, store, books, chars: 5, random: Random(1));
+      final picked = pickWords(
+        _user,
+        store,
+        writableWords(_user, books),
+        chars: 5,
+        random: Random(1),
+      );
 
       // 語数ではなく字数で区切る。1 セッションの長さを、語の長さに
       // よらず一定に保つため（SPEC 7.1）。
@@ -176,7 +183,13 @@ void main() {
     });
 
     test('同じ語を 2 度出さない', () {
-      final picked = pickWords(_user, store, books, chars: 99, random: Random(1));
+      final picked = pickWords(
+        _user,
+        store,
+        writableWords(_user, books),
+        chars: 99,
+        random: Random(1),
+      );
 
       expect(picked.map((word) => word.text).toSet(), hasLength(picked.length));
       expect(picked, hasLength(3), reason: '語が尽きたら終わる');
@@ -193,7 +206,13 @@ void main() {
       var neko = 0;
       final random = Random(3);
       for (var i = 0; i < 200; i++) {
-        if (pickWords(_user, store, books, chars: 1, random: random).first.text ==
+        if (pickWords(
+              _user,
+              store,
+              writableWords(_user, books),
+              chars: 1,
+              random: random,
+            ).first.text ==
             'ねこ') {
           neko++;
         }
@@ -209,7 +228,13 @@ void main() {
       var long = 0;
       final random = Random(5);
       for (var i = 0; i < 200; i++) {
-        if (pickWords(_user, store, books, chars: 1, random: random).first.text ==
+        if (pickWords(
+              _user,
+              store,
+              writableWords(_user, books),
+              chars: 1,
+              random: random,
+            ).first.text ==
             'ありがとう') {
           long++;
         }
@@ -221,7 +246,10 @@ void main() {
     test('割り振られていない単語帳からは出さない', () {
       final user = _user.copyWith(wordBooks: {'other'});
 
-      expect(pickWords(user, store, books, random: Random(1)), isEmpty);
+      expect(
+        pickWords(user, store, writableWords(user, books), random: Random(1)),
+        isEmpty,
+      );
       expect(writableWords(user, books), isEmpty);
     });
 
@@ -245,6 +273,83 @@ void main() {
         writableWords(_user, twice).where((word) => word.text == 'ねこ'),
         hasLength(1),
       );
+    });
+  });
+
+  group('語をひらく', () {
+    final book = WordBook(
+      id: 'b1',
+      name: 'テスト',
+      words: [
+        for (final text in ['あい', 'うえ', 'おか', 'きく', 'けこ'])
+          Word(text: text, reading: text),
+        // 集めていない字の語は数えない。ひらく数を食わない。
+        const Word(text: 'ネコ', reading: 'ねこ'),
+      ],
+    );
+    final chars = collectableChars(_user);
+
+    List<String> open({int? unlocked = 2, Set<String> written = const {}}) => [
+      for (final word in openIn(
+        book,
+        chars,
+        unlocked: unlocked,
+        written: written.contains,
+      ))
+        word.text,
+    ];
+
+    test('はじめは、決めた数だけひらく', () {
+      expect(open(), ['あい', 'うえ']);
+    });
+
+    test('1 語書くと、次の語がひらく', () {
+      // まだ書いていない語は、いつも決めた数だけ出ている。
+      expect(open(written: {'あい'}), ['あい', 'うえ', 'おか']);
+    });
+
+    test('先の語を書いても、並びの頭からひらく', () {
+      // おまかせで先の語が出たときなど。書いた語はひらいたまま。
+      expect(open(written: {'けこ'}), ['あい', 'うえ', 'けこ']);
+    });
+
+    test('全部にすると、はじめから全部ひらく', () {
+      expect(open(unlocked: null), ['あい', 'うえ', 'おか', 'きく', 'けこ']);
+    });
+
+    test('おまかせは、ひらいている語からだけ選ぶ', () {
+      final words = openWords(
+        _user,
+        [book],
+        unlocked: 1,
+        written: (_) => false,
+      );
+      expect(words.map((word) => word.text), ['あい']);
+      for (var i = 0; i < 20; i++) {
+        final picked = pickWords(
+          _user,
+          store,
+          words,
+          chars: 1,
+          random: Random(i),
+        );
+        expect(picked.single.text, 'あい');
+      }
+    });
+
+    test('ほかの単語帳でひらいていれば出す', () {
+      final other = WordBook(
+        id: 'b2',
+        name: 'もう 1 冊',
+        words: [const Word(text: 'けこ', reading: 'けこ')],
+      );
+      final words = openWords(
+        _user,
+        [book, other],
+        unlocked: 1,
+        written: (_) => false,
+      );
+      expect(words.map((word) => word.text), ['あい', 'けこ']);
     });
   });
 
