@@ -9,7 +9,9 @@ import 'package:asoglyph/store/sample_store.dart';
 import 'package:asoglyph/store/session.dart';
 import 'package:asoglyph/ui/char_set_screen.dart';
 import 'package:asoglyph/model/user.dart';
+import 'package:asoglyph/ui/captioned_button.dart';
 import 'package:asoglyph/ui/collection_screen.dart';
+import 'package:asoglyph/ui/mode_bar.dart';
 import 'package:asoglyph/ui/user_picker.dart';
 import 'package:asoglyph/ui/writing_screen.dart';
 import 'package:flutter/material.dart';
@@ -76,16 +78,27 @@ void main() {
 
   /// 練習モードを選ぶ。人ごとに覚えるので、書き換えが終わるまで待つ。
   ///
-  /// ヘッダの印を押すとメニューが開く。中は印と名前が並ぶ。
+  /// モードは書き取り画面で切り替える（SPEC 7.1）。字を 1 つ開いて選び、
+  /// トップへ戻ってくる。
   Future<void> chooseMode(
     WidgetTester tester,
     String label,
     PracticeMode mode,
   ) async {
-    await tester.tap(find.byType(PopupMenuButton<PracticeMode>));
+    await tester.tap(find.text('ひらがな'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() => tester.tap(find.text(label)));
+    await tester.tap(find.widgetWithText(CharTile, 'か'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => tester.tap(
+        find.descendant(of: find.byType(ModeBar), matching: find.text(label)),
+      ),
+    );
     await waitFor(tester, () => session.current.practiceMode == mode);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byType(BackCaptionButton));
+      await tester.pumpAndSettle();
+    }
   }
 
   /// 文字種の充足率。同じ字数の文字種があるので、必ず束ごとに読む。
@@ -182,9 +195,8 @@ void main() {
     await pumpScreen(tester, speaker: speaker);
 
     await chooseMode(tester, 'じぶんで', PracticeMode.free);
-    await waitFor(tester, () => speaker.spoken.isNotEmpty);
 
-    expect(speaker.spoken, ['じぶんで かいてみよう']);
+    expect(speaker.spoken, contains('じぶんで かいてみよう。か を かいてね'));
   });
 
   testWidgets('選んだモードは、その人のぶんとして覚えている', (tester) async {
@@ -485,7 +497,6 @@ void main() {
   });
 
   testWidgets('スマホ幅でもヘッダが溢れない', (tester) async {
-    // ヘッダには題・かきかたの印・管理の入口が乗る（SPEC 9）。
     tester.view
       ..physicalSize = const Size(360, 640)
       ..devicePixelRatio = 1;
@@ -502,30 +513,14 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(PopupMenuButton<PracticeMode>), findsOneWidget);
   });
 
-  testWidgets('練習モードの切り替えはヘッダのメニューにある', (tester) async {
+  testWidgets('トップ画面にはモードの切り替えを置かない', (tester) async {
     await pumpScreen(tester);
 
-    // 本文の場所は書く入口に譲る。押すところは「おうちの人へ」と同じ並び。
-    final menu = find.descendant(
-      of: find.byType(AppBar),
-      matching: find.byType(PopupMenuButton<PracticeMode>),
-    );
-    expect(menu, findsOneWidget);
-    // 開くまでは、いま選んでいるモードの印だけが出ている。
-    expect(find.text('なぞる'), findsNothing);
-    expect(
-      find.descendant(of: menu, matching: find.byIcon(Icons.visibility)),
-      findsOneWidget,
-      reason: '既定はお手本を見て書く',
-    );
-
-    await tester.tap(menu);
-    await tester.pumpAndSettle();
-    for (final label in ['なぞる', 'おてほん', 'じぶんで']) {
-      expect(find.text(label), findsOneWidget);
-    }
+    // 切り替えは書き取り画面にある（SPEC 7.1）。書いてみてから替えるほうが
+    // 自然に進む。
+    expect(find.byType(ModeBar), findsNothing);
+    expect(find.byType(PopupMenuButton<PracticeMode>), findsNothing);
   });
 }

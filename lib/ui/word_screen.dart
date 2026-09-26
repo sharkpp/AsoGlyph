@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../audio/speaker.dart';
 import '../kanjivg/stroke_order.dart';
-import '../model/sample.dart';
 import '../model/word.dart';
 import '../practice/question_picker.dart';
 import '../store/session.dart';
@@ -20,13 +19,11 @@ class WordScreen extends StatelessWidget {
     required this.session,
     required this.speaker,
     required this.strokeOrders,
-    required this.mode,
   });
 
   final Session session;
   final Speaker speaker;
   final StrokeOrderLibrary strokeOrders;
-  final PracticeMode mode;
 
   WordBookStore get books => session.books;
 
@@ -101,7 +98,6 @@ class WordScreen extends StatelessWidget {
                   onTap: () => practiceWord(
                     context,
                     word: word,
-                    mode: mode,
                     session: session,
                     speaker: speaker,
                     strokeOrders: strokeOrders,

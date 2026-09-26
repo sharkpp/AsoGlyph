@@ -28,15 +28,40 @@ Future<void> tapDone(WidgetTester tester) async {
 /// 書き上げたあと、次の字に移るのを待つ（語を書いているとき）。
 ///
 /// ほめ言葉を言い終わるまで進まないので、実時間を進める必要がある。
+/// 最後の字なら、書き終えたポップアップが出るところまで待つ。
 Future<void> advance(WidgetTester tester) async {
   for (var i = 0; i < 100; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pumpAndSettle();
+    if (find.byType(Dialog).evaluate().isNotEmpty) return;
     if (find.byType(GlyphPreview).evaluate().isEmpty) return;
   }
   fail('つぎの字へ進まない');
+}
+
+/// 書き終えたポップアップが出るのを待つ。
+Future<void> waitForDone(WidgetTester tester) async {
+  for (var i = 0; i < 100; i++) {
+    if (find.byType(Dialog).evaluate().isNotEmpty) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+  }
+  fail('書き終えたポップアップが出ない');
+}
+
+/// 書き終えたポップアップで [label] を選ぶ。
+Future<void> chooseDone(WidgetTester tester, String label) async {
+  await waitForDone(tester);
+  await tester.runAsync(
+    () => tester.tap(
+      find.descendant(of: find.byType(Dialog), matching: find.text(label)),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 /// 記録の書き換えが終わるのを待つ。

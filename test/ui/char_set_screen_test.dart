@@ -3,6 +3,7 @@ import 'package:asoglyph/kanjivg/stroke_order.dart';
 import 'package:asoglyph/model/char_set.dart';
 import 'package:asoglyph/model/sample.dart';
 import 'package:asoglyph/store/sample_store.dart';
+import 'package:asoglyph/store/session.dart';
 import 'package:asoglyph/ui/char_set_screen.dart';
 import 'package:asoglyph/ui/writing_screen.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +25,7 @@ Sample _written(String char, {PracticeMode mode = PracticeMode.copy}) =>
     );
 
 void main() {
+  late Session session;
   late SampleStore store;
   late StrokeOrderLibrary strokeOrders;
 
@@ -33,7 +35,8 @@ void main() {
   });
 
   setUp(() async {
-    store = await openMemoryStore();
+    session = await openMemorySession();
+    store = session.samples;
   });
 
   /// sembast はタイマを使う。テストの疑似非同期環境では完了しないため、
@@ -47,9 +50,6 @@ void main() {
   Future<void> pumpScreen(
     WidgetTester tester, {
     CharSet charSet = CharSet.hiragana,
-    PracticeMode mode = PracticeMode.copy,
-    bool traceErases = true,
-    bool traceThin = false,
   }) async {
     tester.view
       ..physicalSize = const Size(1200, 2400)
@@ -59,12 +59,9 @@ void main() {
       MaterialApp(
         home: CharSetScreen(
           charSet: charSet,
-          store: store,
+          session: session,
           speaker: RecordingSpeaker(),
           strokeOrders: strokeOrders,
-          mode: mode,
-          traceErases: traceErases,
-          traceThin: traceThin,
         ),
       ),
     );
@@ -100,8 +97,13 @@ void main() {
     expect(find.byIcon(Icons.gesture), findsOneWidget);
   });
 
-  testWidgets('字をタップすると、選んだモードでその字の書き取りに入る', (tester) async {
-    await pumpScreen(tester, mode: PracticeMode.free);
+  testWidgets('字をタップすると、その人のモードでその字の書き取りに入る', (tester) async {
+    await tester.runAsync(
+      () => session.users.save(
+        session.current.copyWith(practiceMode: PracticeMode.free),
+      ),
+    );
+    await pumpScreen(tester);
 
     await tester.tap(tile('き'));
     await tester.pumpAndSettle();

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../audio/speaker.dart';
 import '../kanjivg/stroke_order.dart';
-import '../model/sample.dart';
 import '../model/word.dart';
 import '../practice/question_picker.dart';
 import '../store/session.dart';
@@ -30,7 +29,6 @@ const _praiseChars = 5;
 Future<void> practiceSession(
   BuildContext context, {
   required Session session,
-  required PracticeMode mode,
   required Speaker speaker,
   required StrokeOrderLibrary strokeOrders,
 }) async {
@@ -52,11 +50,9 @@ Future<void> practiceSession(
       final outcome = await practiceWord(
         context,
         word: word,
-        mode: mode,
         session: session,
         speaker: speaker,
         strokeOrders: strokeOrders,
-        praise: false,
         // 出された語が書けない・知らないときに、そこで手が止まる。
         canSkip: true,
       );
@@ -89,11 +85,9 @@ enum WordOutcome {
 Future<WordOutcome> practiceWord(
   BuildContext context, {
   required Word word,
-  required PracticeMode mode,
   required Session session,
   required Speaker speaker,
   required StrokeOrderLibrary strokeOrders,
-  bool praise = true,
   bool canSkip = false,
 }) async {
   // 続けて押されて画面ごと閉じられていたら、そこで終わる。
@@ -101,41 +95,70 @@ Future<WordOutcome> practiceWord(
 
   // 語をまるごと渡す。字ごとに画面を積み替えると、切り替わるたびに画面が
   // 滑って見えるし、読み上げも積み替えのたびに途切れる。
-  final result = await Navigator.of(context).push<WritingResult>(
+  final exit = await openWriting(
+    context,
+    session: session,
+    speaker: speaker,
+    strokeOrders: strokeOrders,
+    chars: word.displayChars,
+    given: word.givenIndices,
+    reading: word.reading,
+    canSkip: canSkip,
+    picture: word.image == null
+        ? null
+        : WordImageView(image: word.image!, books: session.books, size: 96),
+    // 書き終えたところで残す。ポップアップで「もういちど」を選んでも、
+    // 書き終えたことは消えない。
+    onCompleted: (sampleIds) =>
+        session.attempts.finish(word: word.text, sampleIds: sampleIds),
+  );
+
+  return switch (exit) {
+    WritingExit.finished => WordOutcome.done,
+    // この語はやめる。書いた字はそのまま残る（SPEC 4.1）。
+    WritingExit.skipped => WordOutcome.skipped,
+    // 書き終える前に閉じた。
+    null => WordOutcome.quit,
+  };
+}
+
+/// 書き取り画面を開く。語でも 1 字でも、ここを通す。
+///
+/// 人ごとの設定（モード・下敷き）を渡し、画面の中でモードを切り替えたら
+/// その人のぶんとして覚える（SPEC 4.4）。入口ごとに渡すと、どれかで
+/// 渡し忘れた入口だけが既定のまま開く。
+Future<WritingExit?> openWriting(
+  BuildContext context, {
+  required Session session,
+  required Speaker speaker,
+  required StrokeOrderLibrary strokeOrders,
+  required List<String> chars,
+  Set<int> given = const {},
+  String? reading,
+  Widget? picture,
+  bool canSkip = false,
+  Future<void> Function(List<String> sampleIds)? onCompleted,
+}) {
+  final user = session.current;
+  return Navigator.of(context).push<WritingExit>(
     MaterialPageRoute(
       builder: (context) => WritingScreen(
-        chars: word.displayChars,
-        given: word.givenIndices,
-        reading: word.reading,
+        chars: chars,
+        given: given,
+        reading: reading,
+        picture: picture,
         canSkip: canSkip,
-        mode: mode,
-        // 人ごとの設定（SPEC 7.1）。
-        traceErases: session.current.traceErases,
-        traceThin: session.current.traceThin,
+        mode: user.practiceMode,
+        traceErases: user.traceErases,
+        traceThin: user.traceThin,
         store: session.samples,
         speaker: speaker,
         strokeOrders: strokeOrders,
-        picture: word.image == null
-            ? null
-            : WordImageView(
-                image: word.image!,
-                books: session.books,
-                size: 96,
-              ),
+        onModeChanged: (mode) => session.users.save(
+          session.current.copyWith(practiceMode: mode),
+        ),
+        onCompleted: onCompleted,
       ),
     ),
   );
-
-  // 書かずに閉じた。
-  if (result == null) return WordOutcome.quit;
-  // この語はやめる。書いた字はそのまま残る（SPEC 4.1）。
-  if (result.skipped) return WordOutcome.skipped;
-  // 最後まで書かずに閉じた（途中の字で戻った）。
-  if (result.sampleIds.length < word.chars.length) return WordOutcome.quit;
-
-  final sampleIds = result.sampleIds;
-  await session.attempts.finish(word: word.text, sampleIds: sampleIds);
-  // おまかせは語をまたいで続くので、1 語ごとにほめると声が渋滞する。
-  if (praise) await speaker.speak('${word.reading}、かけたね！');
-  return WordOutcome.done;
 }

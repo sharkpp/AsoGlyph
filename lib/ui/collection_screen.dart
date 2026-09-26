@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../audio/speaker.dart';
 import '../kanjivg/stroke_order.dart';
 import '../model/char_set.dart';
-import '../model/sample.dart';
 import '../model/word.dart';
 import '../practice/question_picker.dart';
 import '../store/passcode.dart';
@@ -43,11 +42,6 @@ class CollectionScreen extends StatefulWidget {
 class _CollectionScreenState extends State<CollectionScreen> {
   Session get session => widget.session;
 
-  /// 3 つの練習モードのどれで書くか。書く前に選ばせる（SPEC 7.1）。
-  ///
-  /// 人ごとに覚えている（SPEC 4.4）。なぞりから始めた子と、もう何も見ずに
-  /// 書ける子とでは始める場所が違う。
-  PracticeMode get _mode => session.current.practiceMode;
   SampleStore get store => session.samples;
   RecipeStore get recipes => session.recipes;
   Locks get locks => widget.locks;
@@ -72,8 +66,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
         title: const Text('あそんでフォント'),
         actions: [
           CurrentUserButton(session: session, lock: locks.switching),
-          // 練習モードはヘッダの印から選ぶ。本文の場所は書く入口に譲る。
-          _ModeMenu(mode: _mode, onChanged: _chooseMode),
           IconButton(
             iconSize: 28,
             icon: const Icon(Icons.tune),
@@ -130,7 +122,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
   Future<void> _practice(BuildContext context) => practiceSession(
     context,
     session: session,
-    mode: _mode,
     speaker: speaker,
     strokeOrders: strokeOrders,
   );
@@ -156,7 +147,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
           session: session,
           speaker: speaker,
           strokeOrders: strokeOrders,
-          mode: _mode,
         ),
       ),
     );
@@ -167,26 +157,12 @@ class _CollectionScreenState extends State<CollectionScreen> {
       MaterialPageRoute<void>(
         builder: (context) => CharSetScreen(
           charSet: charSet,
-          store: store,
+          session: session,
           speaker: speaker,
           strokeOrders: strokeOrders,
-          mode: _mode,
-          traceErases: session.current.traceErases,
-          traceThin: session.current.traceThin,
         ),
       ),
     );
-  }
-
-  Future<void> _chooseMode(PracticeMode mode) async {
-    // 覚えておく。開くたびに選び直させると、字を書くまでの手数が増える。
-    await session.users.save(session.current.copyWith(practiceMode: mode));
-    // 字が読めなくても、どちらを選んだか分かるようにする（SPEC 2）。
-    await speaker.speak(switch (mode) {
-      PracticeMode.copy => 'おてほんを みて かこう',
-      PracticeMode.free => 'じぶんで かいてみよう',
-      PracticeMode.trace => 'なぞって かこう',
-    });
   }
 
   Future<void> _clearAll(BuildContext context) async {
@@ -197,71 +173,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
     if (context.mounted) Navigator.of(context).pop();
   }
 
-}
-
-/// 練習モードの切り替え（SPEC 7.1）。ヘッダの印から選ぶ。
-///
-/// なぞる → お手本を見る → 何も見ない、と難しくなる並びにしてある。
-/// 「お手本なしで書けた」は子供にとって手応えのある目標で、親にとっては
-/// より素の字が集まる手段になる。
-///
-/// なぞり書きだけは、字形をなぞっただけなのでフォントの素材に採らない（SPEC 7.1）。
-///
-/// **いま選んでいるモードの印を出す。** 開かなくても、どれで書くことになって
-/// いるかが分かる。選んだものは声でも言うので（[_CollectionScreenState._chooseMode]）、
-/// 読めない子にも伝わる（SPEC 2）。
-class _ModeMenu extends StatelessWidget {
-  const _ModeMenu({required this.mode, required this.onChanged});
-
-  final PracticeMode mode;
-  final ValueChanged<PracticeMode> onChanged;
-
-  /// 難しくなる順に並べる。印は 7.1 の 3 段階にそのまま対応する。
-  static const _modes = {
-    PracticeMode.trace: (Icons.gesture, 'なぞる'),
-    PracticeMode.copy: (Icons.visibility, 'おてほん'),
-    PracticeMode.free: (Icons.volume_up, 'じぶんで'),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return PopupMenuButton<PracticeMode>(
-      iconSize: 28,
-      tooltip: 'かきかた',
-      icon: Icon(_modes[mode]!.$1),
-      onSelected: onChanged,
-      itemBuilder: (context) => [
-        for (final MapEntry(key: value, value: (icon, label)) in _modes.entries)
-          PopupMenuItem(
-            value: value,
-            // タップターゲットは 64dp 以上（SPEC 9）。
-            height: 64,
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 28,
-                  color: value == mode ? scheme.primary : null,
-                ),
-                const SizedBox(width: 16),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: value == mode
-                        ? FontWeight.w700
-                        : FontWeight.w400,
-                    color: value == mode ? scheme.primary : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
 }
 
 /// おまかせで書く入口（SPEC 7.3）。

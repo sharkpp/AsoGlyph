@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../audio/speaker.dart';
 import '../kanjivg/stroke_order.dart';
 import '../model/char_set.dart';
-import '../model/sample.dart';
 import '../store/sample_store.dart';
-import 'writing_screen.dart';
+import '../store/session.dart';
+import 'captioned_button.dart';
+import 'practice_session.dart';
 
 /// なぞり以外で書けた字数。充足率も星もこれで数える（SPEC 7.1）。
 ///
@@ -24,36 +25,26 @@ class CharSetScreen extends StatelessWidget {
   const CharSetScreen({
     super.key,
     required this.charSet,
-    required this.store,
+    required this.session,
     required this.speaker,
     required this.strokeOrders,
-    required this.mode,
-    required this.traceErases,
-    required this.traceThin,
   });
 
   final CharSet charSet;
-  final SampleStore store;
+  final Session session;
   final Speaker speaker;
   final StrokeOrderLibrary strokeOrders;
-  final PracticeMode mode;
 
-  /// なぞり書きの下敷きを、ペン先が通ったところから消すか（SPEC 7.1）。
-  final bool traceErases;
-
-  /// なぞり書きの下敷きを、いちばん細い線で出すか（SPEC 7.1）。
-  final bool traceThin;
+  SampleStore get store => session.samples;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xfffaf7f0),
-        leading: IconButton(
-          iconSize: 32,
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        toolbarHeight: 76,
+        leadingWidth: BackCaptionButton.width,
+        leading: const BackCaptionButton(),
         // 題は置かない。すぐ下の輪が名前と充足率をまとめて見せている。
       ),
       body: SafeArea(
@@ -71,12 +62,9 @@ class CharSetScreen extends StatelessWidget {
                   for (final char in charSet.chars)
                     CharTile(
                       char: char,
-                      store: store,
+                      session: session,
                       speaker: speaker,
                       strokeOrders: strokeOrders,
-                      mode: mode,
-                      traceErases: traceErases,
-                      traceThin: traceThin,
                     ),
                 ],
               ),
@@ -150,28 +138,19 @@ class CharTile extends StatelessWidget {
   const CharTile({
     super.key,
     required this.char,
-    required this.store,
+    required this.session,
     required this.speaker,
     required this.strokeOrders,
-    required this.mode,
-    required this.traceErases,
-    required this.traceThin,
   });
 
   final String char;
-  final SampleStore store;
+  final Session session;
   final Speaker speaker;
   final StrokeOrderLibrary strokeOrders;
-  final PracticeMode mode;
-
-  /// なぞり書きの下敷きを、ペン先が通ったところから消すか（SPEC 7.1）。
-  final bool traceErases;
-
-  /// なぞり書きの下敷きを、いちばん細い線で出すか（SPEC 7.1）。
-  final bool traceThin;
 
   @override
   Widget build(BuildContext context) {
+    final store = session.samples;
     // なぞり以外で書けた字。充足率もこちらで数える。
     final collected = store.latestId(char, includeTraced: false) != null;
     // なぞっただけの字。出力時に混ぜるかを選べるので、別の印で見せる。
@@ -197,18 +176,12 @@ class CharTile extends StatelessWidget {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (context) => WritingScreen(
-                chars: [char],
-                mode: mode,
-                store: store,
-                speaker: speaker,
-                strokeOrders: strokeOrders,
-                traceErases: traceErases,
-                traceThin: traceThin,
-              ),
-            ),
+          onTap: () => openWriting(
+            context,
+            session: session,
+            speaker: speaker,
+            strokeOrders: strokeOrders,
+            chars: [char],
           ),
           child: Stack(
             children: [

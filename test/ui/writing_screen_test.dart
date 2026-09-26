@@ -3,7 +3,10 @@ import 'package:asoglyph/ink/ink_controller.dart';
 import 'package:asoglyph/kanjivg/stroke_order.dart';
 import 'package:asoglyph/model/sample.dart';
 import 'package:asoglyph/store/sample_store.dart';
+import 'package:asoglyph/ui/captioned_button.dart';
 import 'package:asoglyph/ui/glyph_preview.dart';
+import 'package:asoglyph/ui/kakijun_view.dart';
+import 'package:asoglyph/ui/mode_bar.dart';
 import 'package:asoglyph/ui/stroke_order_view.dart';
 import 'package:asoglyph/ui/writing_guide.dart';
 import 'package:asoglyph/ui/writing_screen.dart';
@@ -73,23 +76,72 @@ void main() {
     Future<void> pumpScreen(
       WidgetTester tester, {
       String char = 'あ',
+      List<String>? chars,
       PracticeMode mode = PracticeMode.copy,
       bool traceErases = true,
       bool traceThin = false,
+      ValueChanged<PracticeMode>? onModeChanged,
+      Future<void> Function(List<String>)? onCompleted,
     }) async {
       await tester.pumpWidget(
         MaterialApp(
           home: WritingScreen(
-            chars: [char],
+            chars: chars ?? [char],
             mode: mode,
             traceErases: traceErases,
             traceThin: traceThin,
             store: store,
             speaker: speaker,
             strokeOrders: strokeOrders,
+            onModeChanged: onModeChanged,
+            onCompleted: onCompleted,
           ),
         ),
       );
+    }
+
+    /// 画面の大きさを決める。
+    void useSize(WidgetTester tester, Size size) {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    /// かきじゅんの面で、いまの字の [stroke] 画目を指でなぞる。
+    Future<void> traceKakijun(WidgetTester tester, String char, int stroke) async {
+      final rect = tester.getRect(find.byType(KakijunView));
+      final scale = rect.shortestSide / StrokeOrder.viewBox;
+      final points = strokeOrders[char]!.samplePoints(stroke, 40);
+      final gesture = await tester.startGesture(
+        rect.topLeft + points.first * scale,
+      );
+      for (final point in points.skip(1)) {
+        await gesture.moveTo(rect.topLeft + point * scale);
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      await gesture.up();
+      await tester.pump();
+    }
+
+    /// かきじゅんで、その字を最後の画まで進める。
+    ///
+    /// 引き終えた字は、ほめ言葉を待ってから次へ移る。指の動きは疑似時間の
+    /// 中で起きるので、待ちも疑似時間で進める。
+    Future<void> traceAll(WidgetTester tester, String char) async {
+      for (var i = 0; i < strokeOrders[char]!.strokeCount; i++) {
+        await traceKakijun(tester, char, i);
+      }
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    }
+
+    /// モードの切り替えを押す。
+    Future<void> tapMode(WidgetTester tester, String label) async {
+      await tester.tap(
+        find.descendant(of: find.byType(ModeBar), matching: find.text(label)),
+      );
+      await tester.pumpAndSettle();
     }
 
     testWidgets('小書きの字は、書き取り枠を小さくして書かせる', (tester) async {
@@ -216,8 +268,7 @@ void main() {
       await drawLine(tester);
       await tapDone(tester);
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'もういちど'));
-      await tester.pump();
+      await chooseDone(tester, 'もういちど');
       expect(find.byType(GlyphPreview), findsNothing, reason: '古い字形を残さない');
 
       await drawLine(tester);
@@ -271,10 +322,10 @@ void main() {
       await pumpScreen(tester);
       await drawLine(tester);
       await tapDone(tester);
+      await waitForDone(tester);
       speaker.spoken.clear();
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'もういちど'));
-      await tester.pump();
+      await chooseDone(tester, 'もういちど');
 
       expect(speaker.spoken, ['あ を かいてね']);
     });
@@ -511,7 +562,7 @@ void main() {
       expect(find.byType(GlyphPreview), findsOneWidget, reason: '字形は消えない');
       expect(store.attempts('あ').single.id, before);
       expect(
-        find.widgetWithText(FilledButton, 'できた！'),
+        find.widgetWithText(FilledButton, 'できた！').hitTestable(),
         findsNothing,
         reason: '書き直すなら もういちど から',
       );
@@ -636,8 +687,7 @@ void main() {
       await tester.pump();
       await tapDone(tester);
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'もういちど'));
-      await tester.pumpAndSettle();
+      await chooseDone(tester, 'もういちど');
       await drawLine(tester);
       await tester.pump();
       await tapDone(tester);
@@ -646,5 +696,232 @@ void main() {
       expect(store.attempts('あ').last.score!.retries, 1);
     });
 
+    group('モードの切り替え', () {
+      testWidgets('書き取り画面で 4 つのモードから選べる', (tester) async {
+        await pumpScreen(tester);
+
+        // 書いてみてから替えるほうが、書く前に選ばせるより自然に進む（SPEC 7.1）。
+        for (final label in ['かきじゅん', 'なぞる', 'おてほん', 'じぶんで']) {
+          expect(
+            find.descendant(of: find.byType(ModeBar), matching: find.text(label)),
+            findsOneWidget,
+          );
+        }
+      });
+
+      testWidgets('選ぶと声で伝え、呼び出し側に知らせる', (tester) async {
+        final chosen = <PracticeMode>[];
+        await pumpScreen(tester, onModeChanged: chosen.add);
+
+        await tapMode(tester, 'なぞる');
+
+        expect(chosen, [PracticeMode.trace]);
+        // 案内と字を 1 つの声にまとめる。分けると後ろが前を切る。
+        expect(speaker.spoken.last, 'なぞって かこう。あ を かいてね');
+        expect(find.byType(StrokeOrderView), findsNWidgets(2), reason: '下敷きが出る');
+      });
+
+      testWidgets('書いたときのモードで記録される', (tester) async {
+        await pumpScreen(tester);
+        await tapMode(tester, 'じぶんで');
+
+        await drawLine(tester);
+        await tester.pump();
+        await tapDone(tester);
+
+        late Sample sample;
+        await tester.runAsync(
+          () async => sample = await store.read(store.attempts('あ').single.id),
+        );
+        expect(sample.mode, PracticeMode.free);
+      });
+    });
+
+    group('かきじゅん', () {
+      testWidgets('書き始めに印があり、書き順どおりに動かすと字が終わる', (tester) async {
+        await pumpScreen(tester, char: 'い', mode: PracticeMode.strokeOrder);
+
+        expect(find.byType(KakijunView), findsOneWidget);
+        expect(find.byType(InkCanvas), findsNothing, reason: '線は引かせない');
+        // 引き終えたら自分で終わる。押すものを置かない（SPEC 7.1）。
+        expect(find.widgetWithText(FilledButton, 'できた！'), findsNothing);
+
+        await traceAll(tester, 'い');
+
+        await waitForDone(tester);
+        expect(find.text('なぞって かく'), findsOneWidget);
+        // 字形は KanjiVG のまま。その子の字ではないので残さない（SPEC 6.3）。
+        expect(store.attemptCount('い'), 0);
+      });
+
+      testWidgets('書き順を飛ばしては進まない', (tester) async {
+        await pumpScreen(tester, char: 'い', mode: PracticeMode.strokeOrder);
+
+        await traceKakijun(tester, 'い', 1);
+        await tester.pump(const Duration(seconds: 3));
+
+        expect(find.byType(Dialog), findsNothing);
+      });
+
+      testWidgets('ポップアップから、なぞって書くモードへ移れる', (tester) async {
+        final chosen = <PracticeMode>[];
+        await pumpScreen(
+          tester,
+          char: 'い',
+          mode: PracticeMode.strokeOrder,
+          onModeChanged: chosen.add,
+        );
+        await traceAll(tester, 'い');
+
+        await chooseDone(tester, 'なぞって かく');
+
+        expect(chosen, [PracticeMode.trace]);
+        expect(find.byType(KakijunView), findsNothing);
+        expect(find.byType(InkCanvas), findsOneWidget);
+        expect(speaker.spoken.last, 'なぞって かこう。い を かいてね');
+      });
+
+      testWidgets('ポップアップの もういちど で、はじめからやり直せる', (tester) async {
+        await pumpScreen(tester, char: 'い', mode: PracticeMode.strokeOrder);
+        await traceAll(tester, 'い');
+
+        await chooseDone(tester, 'もういちど');
+
+        expect(find.byType(KakijunView), findsOneWidget);
+        await traceAll(tester, 'い');
+        await waitForDone(tester);
+      });
+
+      testWidgets('かきじゅんで書いた語は、書き終えた語として残さない', (tester) async {
+        var completed = 0;
+        await pumpScreen(
+          tester,
+          chars: ['い', 'い'],
+          mode: PracticeMode.strokeOrder,
+          onCompleted: (_) async => completed++,
+        );
+
+        await traceAll(tester, 'い');
+        await advance(tester);
+        await traceAll(tester, 'い');
+        await waitForDone(tester);
+
+        // 記録の並びが無い（SPEC 4.2）。
+        expect(completed, 0);
+      });
+    });
+
+    group('書き終えたあと', () {
+      testWidgets('ポップアップで知らせる', (tester) async {
+        await pumpScreen(tester);
+        await drawLine(tester);
+        await tester.pump();
+        await tapDone(tester);
+
+        await waitForDone(tester);
+        expect(find.text('できたね！'), findsOneWidget);
+        expect(find.text('もういちど'), findsOneWidget);
+        expect(find.text('おわり'), findsOneWidget);
+        // なぞって書くへ誘うのは、かきじゅんのときだけ。
+        expect(find.text('なぞって かく'), findsNothing);
+      });
+
+      testWidgets('語を書き終えたら、記録の並びを渡す', (tester) async {
+        List<String>? completed;
+        await pumpScreen(
+          tester,
+          chars: ['ね', 'こ'],
+          onCompleted: (ids) async => completed = ids,
+        );
+
+        for (var i = 0; i < 2; i++) {
+          await drawLine(tester);
+          await tester.pump();
+          await tapDone(tester);
+          await advance(tester);
+        }
+
+        await waitForDone(tester);
+        expect(completed, hasLength(2));
+        expect(completed!.first, store.attempts('ね').single.id);
+      });
+
+      testWidgets('書き終えた字にはチェックが付く', (tester) async {
+        await pumpScreen(tester, chars: ['ね', 'こ']);
+        expect(find.byType(DoneMark), findsNothing);
+
+        await drawLine(tester);
+        await tester.pump();
+        await tapDone(tester);
+        await advance(tester);
+
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('step-0')),
+            matching: find.byType(DoneMark),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(DoneMark), findsOneWidget, reason: 'まだ書いていない字には付けない');
+      });
+    });
+
+    group('ボタンの字', () {
+      testWidgets('印にひらがなで意味を添える', (tester) async {
+        await pumpScreen(tester, chars: ['ね', 'こ']);
+        await drawLine(tester);
+        await tester.pump();
+        await tapDone(tester);
+        await advance(tester);
+
+        for (final label in ['もどる', 'まえの じ', 'ひとつ けす', 'ぜんぶ けす', 'できた！']) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        expect(find.byType(BackCaptionButton), findsOneWidget);
+      });
+    });
+
+    group('画面の向き', () {
+      for (final (name, size) in [
+        ('スマホ縦', const Size(360, 640)),
+        ('スマホ横', const Size(640, 360)),
+        ('タブレット縦', const Size(820, 1180)),
+        ('タブレット横', const Size(1180, 820)),
+      ]) {
+        testWidgets('$nameでも溢れない', (tester) async {
+          useSize(tester, size);
+          await pumpScreen(tester, chars: ['ね', 'こ', 'ぜ']);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          final canvas = tester.getRect(find.byType(InkCanvas));
+          expect(canvas.width, closeTo(canvas.height, 1), reason: '正方形を保つ');
+        });
+      }
+
+      testWidgets('横に持つと、モードは見出しの帯に並ぶ', (tester) async {
+        useSize(tester, const Size(1180, 820));
+        await pumpScreen(tester);
+
+        expect(
+          find.descendant(of: find.byType(AppBar), matching: find.byType(ModeBar)),
+          findsOneWidget,
+        );
+        // 書き取り面は高さいっぱいに取る。
+        final canvas = tester.getRect(find.byType(InkCanvas));
+        expect(canvas.height, greaterThan(600));
+      });
+
+      testWidgets('縦に持つと、モードはお手本の横に並ぶ', (tester) async {
+        useSize(tester, const Size(820, 1180));
+        await pumpScreen(tester);
+
+        expect(
+          find.descendant(of: find.byType(AppBar), matching: find.byType(ModeBar)),
+          findsNothing,
+        );
+        expect(find.byType(ModeBar), findsOneWidget);
+      });
+    });
   });
 }

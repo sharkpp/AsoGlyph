@@ -279,6 +279,8 @@ class _VersionTile extends StatelessWidget {
         // 版を選ぶ手がかりは日付が主で、時刻は添えるだけにする。
         subtitle: Text(
           '${switch (ref.mode) {
+            // かきじゅんは記録を作らないので、ここには出てこない。
+            PracticeMode.strokeOrder => 'かきじゅん',
             PracticeMode.trace => 'なぞって書いた',
             PracticeMode.copy => 'お手本を見て書いた',
             PracticeMode.free => '何も見ずに書いた',

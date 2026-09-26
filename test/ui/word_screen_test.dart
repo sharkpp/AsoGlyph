@@ -34,6 +34,10 @@ void main() {
     WidgetTester tester, {
     PracticeMode mode = PracticeMode.copy,
   }) async {
+    // モードは人ごとに覚えている（SPEC 4.4）。
+    await tester.runAsync(
+      () => session.users.save(session.current.copyWith(practiceMode: mode)),
+    );
     tester.view
       ..physicalSize = const Size(1200, 2400)
       ..devicePixelRatio = 1;
@@ -44,7 +48,6 @@ void main() {
           session: session,
           speaker: speaker,
           strokeOrders: strokeOrders,
-          mode: mode,
         ),
       ),
     );
@@ -160,6 +163,9 @@ void main() {
     expect(session.attempts.countOf('ねこ'), 1);
     expect(session.attempts.all.single.sampleIds, hasLength(2));
     expect(session.samples.collectedChars(includeTraced: false), {'ね', 'こ'});
+
+    // 書き終えたら、ポップアップで知らせる。おわりを選ぶと一覧に戻る。
+    await chooseDone(tester, 'おわり');
     expect(find.text('ねこ'), findsOneWidget, reason: '一覧に戻る');
   });
 
