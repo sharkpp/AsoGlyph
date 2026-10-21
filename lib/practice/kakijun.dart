@@ -37,8 +37,16 @@ class KakijunController extends ChangeNotifier {
   var _at = 0;
 
   /// 指で印をつかんでいるか。
-  bool get isDragging => _dragging;
-  var _dragging = false;
+  bool get isDragging => _pointer != null;
+
+  /// 印をつかんでいる指。つかんでいなければ null。
+  ///
+  /// **ほかの指は見ない。** 子供は画面に手を置いたまま書く。置いた手の
+  /// 動きや離れたことで、つかんでいる指の印が止まったり飛んだりしないようにする。
+  int? _pointer;
+
+  /// つかんでから、印を 1 点でも進めたか。
+  var _advanced = false;
 
   /// 全部の画を引き終えたか。
   bool get isDone => _stroke >= _order.strokeCount;
@@ -72,12 +80,19 @@ class KakijunController extends ChangeNotifier {
   ///
   /// 印から離れたところに置いた指では動かさない。字のどこを触っても進む
   /// ようにすると、書き始めの場所を覚えないまま終わる。
-  bool begin(Offset at) {
+  ///
+  /// ほかの指がつかんでいるあいだは、つかませない。ただし、つかんだまま
+  /// 印を進めていない指は、あとから置いた指に譲る（印の上に手を置いたまま
+  /// 書き始める子がいる。譲らないと、印が二度と動かない）。
+  bool begin(int pointer, Offset at) {
     final marker = this.marker;
     if (marker == null) return false;
-    _dragging = (at - marker).distance <= grabRadius;
-    if (_dragging) notifyListeners();
-    return _dragging;
+    if (_pointer != null && _advanced) return false;
+    if ((at - marker).distance > grabRadius) return false;
+    _pointer = pointer;
+    _advanced = false;
+    notifyListeners();
+    return true;
   }
 
   /// 指が動いた。つかんでいれば、画の上で指にいちばん近い点まで進める。
@@ -88,8 +103,8 @@ class KakijunController extends ChangeNotifier {
   ///
   /// 画の終わりまで来たら、次の画へ移る。次の画はたいてい別の場所から
   /// 始まるので、一度指を離して印をつかみ直させる。
-  void move(Offset at) {
-    if (!_dragging || isDone) return;
+  void move(int pointer, Offset at) {
+    if (pointer != _pointer || isDone) return;
     final path = _paths[_stroke];
     final end = min(_at + window, path.length - 1);
 
@@ -105,18 +120,19 @@ class KakijunController extends ChangeNotifier {
     if (nearest > tolerance || best == _at) return;
 
     _at = best;
+    _advanced = true;
     if (_at >= path.length - 1 - _finishSlack) {
       _stroke++;
       _at = 0;
-      _dragging = false;
+      _pointer = null;
     }
     notifyListeners();
   }
 
   /// 指を離した。印はそこで止まる。
-  void end() {
-    if (!_dragging) return;
-    _dragging = false;
+  void end(int pointer) {
+    if (pointer != _pointer) return;
+    _pointer = null;
     notifyListeners();
   }
 
@@ -124,7 +140,7 @@ class KakijunController extends ChangeNotifier {
   void reset() {
     _stroke = 0;
     _at = 0;
-    _dragging = false;
+    _pointer = null;
     notifyListeners();
   }
 

@@ -13,11 +13,11 @@ void main() {
   /// [stroke] 画目を、書き始めから終わりまで指でなぞる。
   void traceStroke(KakijunController controller, int stroke) {
     final points = controller.order.samplePoints(stroke, 40);
-    controller.begin(points.first);
+    controller.begin(1, points.first);
     for (final point in points.skip(1)) {
-      controller.move(point);
+      controller.move(1, point);
     }
-    controller.end();
+    controller.end(1);
   }
 
   test('印は 1 画目の書き始めにある', () {
@@ -48,9 +48,9 @@ void main() {
 
     // 2 画目の書き始め。書き順を飛ばしては進めない。
     final elsewhere = order.samplePoints(1, 2).first;
-    expect(controller.begin(elsewhere), isFalse);
+    expect(controller.begin(1, elsewhere), isFalse);
     for (final point in order.samplePoints(1, 40)) {
-      controller.move(point);
+      controller.move(1, point);
     }
     expect(controller.stroke, 0);
     expect(controller.progress, 0);
@@ -61,9 +61,9 @@ void main() {
     final controller = KakijunController(order);
     final points = order.samplePoints(0, 40);
 
-    controller.begin(points.first);
+    controller.begin(1, points.first);
     // 書き始めの手前（画の外）へ引いても動かない。
-    controller.move(points.first - const Offset(10, 0));
+    controller.move(1, points.first - const Offset(10, 0));
     expect(controller.progress, 0);
   });
 
@@ -72,12 +72,12 @@ void main() {
     final controller = KakijunController(order);
     final points = order.samplePoints(0, 40);
 
-    controller.begin(points.first);
-    controller.move(points[3] + const Offset(0, 40));
+    controller.begin(1, points.first);
+    controller.move(1, points[3] + const Offset(0, 40));
     expect(controller.progress, 0);
 
     // 戻ってくれば、また付いてくる。
-    controller.move(points[3]);
+    controller.move(1, points[3]);
     expect(controller.progress, greaterThan(0));
   });
 
@@ -86,9 +86,55 @@ void main() {
     final controller = KakijunController(order);
     final points = order.samplePoints(0, 40);
 
-    controller.begin(points.first);
-    controller.move(points.last);
+    controller.begin(1, points.first);
+    controller.move(1, points.last);
     expect(controller.isDone, isFalse);
+  });
+
+  group('ほかの指', () {
+    test('置いたままの手が動いても離れても、つかんだ指の印は止まらない', () {
+      final order = library['ー']!;
+      final controller = KakijunController(order);
+      final points = order.samplePoints(0, 40);
+      const palm = 2;
+      const palmAt = Offset(100, 100);
+
+      controller.begin(1, points.first);
+      controller.move(1, points[2]);
+      final progress = controller.progress;
+
+      // 手のひらが触れて、動いて、離れる。
+      expect(controller.begin(palm, palmAt), isFalse);
+      controller.move(palm, points[20]);
+      expect(controller.progress, progress, reason: '手のひらでは進まない');
+      controller.end(palm);
+      expect(controller.isDragging, isTrue, reason: 'つかんだまま');
+
+      controller.move(1, points[4]);
+      expect(controller.progress, greaterThan(progress));
+    });
+
+    test('進めないまま印の上に置いた指は、あとから置いた指に譲る', () {
+      final order = library['ー']!;
+      final controller = KakijunController(order);
+      final points = order.samplePoints(0, 40);
+
+      // 印の上に手を置いたまま、別の指で書き始める。
+      controller.begin(2, points.first);
+      expect(controller.begin(1, points.first), isTrue);
+      controller.move(1, points[2]);
+      expect(controller.progress, greaterThan(0));
+    });
+
+    test('印を進めている指からは、ほかの指が奪えない', () {
+      final order = library['ー']!;
+      final controller = KakijunController(order);
+      final points = order.samplePoints(0, 40);
+
+      controller.begin(1, points.first);
+      controller.move(1, points[2]);
+      expect(controller.begin(2, points[2]), isFalse);
+    });
   });
 
   test('はじめからやり直せる', () {

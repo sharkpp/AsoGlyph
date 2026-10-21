@@ -27,11 +27,11 @@ class KakijunView extends StatelessWidget {
         return Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: (event) =>
-              controller.begin(toModel(event.localPosition)),
+              controller.begin(event.pointer, toModel(event.localPosition)),
           onPointerMove: (event) =>
-              controller.move(toModel(event.localPosition)),
-          onPointerUp: (_) => controller.end(),
-          onPointerCancel: (_) => controller.end(),
+              controller.move(event.pointer, toModel(event.localPosition)),
+          onPointerUp: (event) => controller.end(event.pointer),
+          onPointerCancel: (event) => controller.end(event.pointer),
           child: AnimatedBuilder(
             animation: controller,
             builder: (context, _) => Stack(
