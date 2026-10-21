@@ -3,6 +3,7 @@ import 'package:yaml/yaml.dart';
 
 import '../model/word.dart';
 import 'reading.dart';
+import 'word_text.dart';
 
 /// 単語帳を読めなかった。親に見せる文言をそのまま持つ。
 class WordBookFormatException implements Exception {
@@ -76,7 +77,7 @@ Word _word(Object? entry, int line) {
   if (entry is! Map) {
     throw WordBookFormatException('$line 個めの語が読めません');
   }
-  final text = (entry['text'] as Object?)?.toString().trim() ?? '';
+  final text = toWordText((entry['text'] as Object?)?.toString() ?? '');
   final written = (entry['reading'] as Object?)?.toString().trim() ?? '';
   // 読みはひらがなに揃える。読み上げるためだけのものなので、表記は要らない。
   final reading = toReading(written).trim();
@@ -125,7 +126,7 @@ WordBook parseWordBookCsv(
     if (cells.every((cell) => cell.isEmpty)) continue;
     if (index == 0 && _isHeader(cells)) continue;
 
-    final text = cells.isEmpty ? '' : cells[0];
+    final text = cells.isEmpty ? '' : toWordText(cells[0]);
     final written = cells.length > 1 ? cells[1] : '';
     final reading = toReading(written).trim();
     if (text.isEmpty) {

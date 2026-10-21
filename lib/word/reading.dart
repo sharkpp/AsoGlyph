@@ -7,6 +7,8 @@
 /// エンジンは字面をそのまま読むので、混ざったぶんだけ読まれ方も揺れる。
 library;
 
+import 'package:unorm_dart/unorm_dart.dart';
+
 /// 読みに使える字だけを残し、カタカナはひらがなに直す。
 ///
 /// - カタカナ … ひらがなに直す（バス → ばす）
@@ -16,9 +18,12 @@ library;
 /// - 空白 … 残す。「いち に さん」のように区切りたいことがある
 /// - それ以外（漢字・英数字・記号）… 落とす。読み上げられないか、
 ///   読み上げても子供に通じない
+///
+/// 先に NFC に揃える。濁点が分かれた形（ふ＋゛）のままだと、濁点だけが
+/// 落ちて「ぶ」が「ふ」になる。
 String toReading(String input) {
   final out = StringBuffer();
-  for (final rune in input.runes) {
+  for (final rune in nfc(input).runes) {
     // カタカナ（ァ..ヶ）はひらがな（ぁ..ゖ）へ。並びが 0x60 ずれているだけ。
     if (rune >= 0x30a1 && rune <= 0x30f6) {
       out.writeCharCode(rune - 0x60);

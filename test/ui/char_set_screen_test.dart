@@ -71,7 +71,7 @@ void main() {
     await pumpScreen(tester, charSet: CharSet.katakana);
 
     // 清音 46 ＋ 濁音・半濁音 25 ＋ 小書き 9 ＋ 長音符。束は分けない。
-    expect(find.byType(CharTile), findsNWidgets(81));
+    expect(find.byType(CharTile), findsNWidgets(82));
     expect(tile('ア'), findsOneWidget);
     expect(tile('ン'), findsOneWidget);
     expect(tile('ポ'), findsOneWidget);

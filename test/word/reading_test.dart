@@ -27,6 +27,12 @@ void main() {
       expect(toReading('ぱぴぷぺぽ ぁぃぅぇぉ っゃゅょ'), 'ぱぴぷぺぽ ぁぃぅぇぉ っゃゅょ');
     });
 
+    test('濁点が分かれた形は、1 字にまとめてから読む', () {
+      // まとめずに見ると、濁点だけが落ちて「ぶ」が「ふ」になる。
+      expect(toReading('ふ\u3099らっく'), 'ぶらっく');
+      expect(toReading('ハ\u309Aン'), 'ぱん');
+    });
+
     test('読み上げられない字は落とす', () {
       expect(toReading('鼻血'), '');
       expect(toReading('はな血'), 'はな');
