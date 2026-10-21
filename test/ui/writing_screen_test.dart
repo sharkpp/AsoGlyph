@@ -799,6 +799,21 @@ void main() {
         expect(speaker.spoken.last, 'なぞって かこう。い を かいてね');
       });
 
+      testWidgets('なぞって書くモードへ移っても、書き直しには数えない', (tester) async {
+        await pumpScreen(tester, char: 'い', mode: PracticeMode.strokeOrder);
+        await traceAll(tester, 'い');
+        await chooseDone(tester, 'なぞって かく');
+
+        await drawLine(tester);
+        await tester.pump();
+        await tapDone(tester);
+
+        // 数えると、その字が実際より苦手に見える（SPEC 7.3）。
+        final sample = store.attempts('い').single;
+        expect(sample.mode, PracticeMode.trace);
+        expect(sample.score!.retries, 0);
+      });
+
       testWidgets('ポップアップの もういちど で、はじめからやり直せる', (tester) async {
         await pumpScreen(tester, char: 'い', mode: PracticeMode.strokeOrder);
         await traceAll(tester, 'い');

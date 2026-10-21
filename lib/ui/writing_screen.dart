@@ -392,7 +392,11 @@ class _WritingScreenState extends State<WritingScreen>
   }
 
   /// はじめの字から書き直す。書いた記録はそのまま残る（SPEC 4.1）。
-  void _restart({String? lead}) {
+  ///
+  /// 「もういちど」は書き直しとして数える（苦手さの手がかり、SPEC 7.3）。
+  /// モードを替えて書き始めるのは書き直しではないので、[retry] を外して
+  /// 数を 0 に戻す。数えると、その字が実際より苦手に見える。
+  void _restart({String? lead, bool retry = true}) {
     _ink.clear();
     setState(() {
       _index = _firstWritable;
@@ -401,7 +405,7 @@ class _WritingScreenState extends State<WritingScreen>
       _saved.clear();
       _glyphs.clear();
       _settling = false;
-      _retries++;
+      _retries = retry ? _retries + 1 : 0;
     });
     _prompt(lead: lead);
   }
@@ -415,7 +419,7 @@ class _WritingScreenState extends State<WritingScreen>
     widget.onModeChanged?.call(mode);
     setState(() => _mode = mode);
     if (restart) {
-      _restart(lead: ModeBar.spokenOf(mode));
+      _restart(lead: ModeBar.spokenOf(mode), retry: false);
       return;
     }
     _ink.clear();
