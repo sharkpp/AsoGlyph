@@ -344,6 +344,23 @@ void main() {
       expect(find.byType(WritingScreen), findsOneWidget);
     });
 
+    testWidgets('かきじゅんで書き終えても、次の語はひらかない', (tester) async {
+      await useOnly(tester, 'ひらがなのことば');
+      await tester.runAsync(() => session.settings.setWordUnlock(1));
+      await pumpScreen(tester, mode: PracticeMode.strokeOrder);
+
+      await tester.tap(find.text(first[0]));
+      await tester.pumpAndSettle();
+      for (final char in first[0].split('')) {
+        await traceAll(tester, strokeOrders, char);
+      }
+      await chooseDone(tester, 'おわり');
+
+      // かきじゅんは記録を作らない。書き終えた語としても残らない（SPEC 7.1）。
+      expect(session.attempts.all, isEmpty);
+      expect(lockOn(first[1]), findsOneWidget);
+    });
+
     testWidgets('全部にすると、鍵は出ない', (tester) async {
       await useOnly(tester, 'ひらがなのことば');
       await tester.runAsync(() => session.settings.setWordUnlock(null));

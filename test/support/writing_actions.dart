@@ -1,5 +1,7 @@
 import 'package:asoglyph/ink/ink_canvas.dart';
+import 'package:asoglyph/kanjivg/stroke_order.dart';
 import 'package:asoglyph/ui/glyph_preview.dart';
+import 'package:asoglyph/ui/kakijun_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -105,4 +107,41 @@ Future<void> drawLine(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 16));
   }
   await gesture.up();
+}
+
+/// かきじゅんの面で、いまの字の [stroke] 画目を指でなぞる。
+Future<void> traceKakijun(
+  WidgetTester tester,
+  StrokeOrderLibrary strokeOrders,
+  String char,
+  int stroke,
+) async {
+  final rect = tester.getRect(find.byType(KakijunView));
+  final scale = rect.shortestSide / StrokeOrder.viewBox;
+  final points = strokeOrders[char]!.samplePoints(stroke, 40);
+  final gesture = await tester.startGesture(
+    rect.topLeft + points.first * scale,
+  );
+  for (final point in points.skip(1)) {
+    await gesture.moveTo(rect.topLeft + point * scale);
+    await tester.pump(const Duration(milliseconds: 8));
+  }
+  await gesture.up();
+  await tester.pump();
+}
+
+/// かきじゅんで、その字を最後の画まで進める。
+///
+/// 引き終えた字は、ほめ言葉を待ってから次へ移る。指の動きは疑似時間の
+/// 中で起きるので、待ちも疑似時間で進める。
+Future<void> traceAll(
+  WidgetTester tester,
+  StrokeOrderLibrary strokeOrders,
+  String char,
+) async {
+  for (var i = 0; i < strokeOrders[char]!.strokeCount; i++) {
+    await traceKakijun(tester, strokeOrders, char, i);
+  }
+  await tester.pump(const Duration(seconds: 2));
+  await tester.pumpAndSettle();
 }

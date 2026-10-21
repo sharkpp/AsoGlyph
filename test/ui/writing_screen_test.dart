@@ -110,38 +110,6 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    /// かきじゅんの面で、いまの字の [stroke] 画目を指でなぞる。
-    Future<void> traceKakijun(
-      WidgetTester tester,
-      String char,
-      int stroke,
-    ) async {
-      final rect = tester.getRect(find.byType(KakijunView));
-      final scale = rect.shortestSide / StrokeOrder.viewBox;
-      final points = strokeOrders[char]!.samplePoints(stroke, 40);
-      final gesture = await tester.startGesture(
-        rect.topLeft + points.first * scale,
-      );
-      for (final point in points.skip(1)) {
-        await gesture.moveTo(rect.topLeft + point * scale);
-        await tester.pump(const Duration(milliseconds: 8));
-      }
-      await gesture.up();
-      await tester.pump();
-    }
-
-    /// かきじゅんで、その字を最後の画まで進める。
-    ///
-    /// 引き終えた字は、ほめ言葉を待ってから次へ移る。指の動きは疑似時間の
-    /// 中で起きるので、待ちも疑似時間で進める。
-    Future<void> traceAll(WidgetTester tester, String char) async {
-      for (var i = 0; i < strokeOrders[char]!.strokeCount; i++) {
-        await traceKakijun(tester, char, i);
-      }
-      await tester.pump(const Duration(seconds: 2));
-      await tester.pumpAndSettle();
-    }
-
     /// モードの切り替えを押す。
     Future<void> tapMode(WidgetTester tester, String label) async {
       await tester.tap(
@@ -764,7 +732,7 @@ void main() {
         // 引き終えたら自分で終わる。押すものを置かない（SPEC 7.1）。
         expect(find.widgetWithText(FilledButton, 'できた！'), findsNothing);
 
-        await traceAll(tester, 'い');
+        await traceAll(tester, strokeOrders, 'い');
 
         await waitForDone(tester);
         expect(find.text('なぞって かく'), findsOneWidget);
@@ -775,7 +743,7 @@ void main() {
       testWidgets('書き順を飛ばしては進まない', (tester) async {
         await pumpScreen(tester, char: 'い', mode: PracticeMode.strokeOrder);
 
-        await traceKakijun(tester, 'い', 1);
+        await traceKakijun(tester, strokeOrders, 'い', 1);
         await tester.pump(const Duration(seconds: 3));
 
         expect(find.byType(Dialog), findsNothing);
@@ -789,7 +757,7 @@ void main() {
           mode: PracticeMode.strokeOrder,
           onModeChanged: chosen.add,
         );
-        await traceAll(tester, 'い');
+        await traceAll(tester, strokeOrders, 'い');
 
         await chooseDone(tester, 'なぞって かく');
 
@@ -801,7 +769,7 @@ void main() {
 
       testWidgets('なぞって書くモードへ移っても、書き直しには数えない', (tester) async {
         await pumpScreen(tester, char: 'い', mode: PracticeMode.strokeOrder);
-        await traceAll(tester, 'い');
+        await traceAll(tester, strokeOrders, 'い');
         await chooseDone(tester, 'なぞって かく');
 
         await drawLine(tester);
@@ -816,12 +784,12 @@ void main() {
 
       testWidgets('ポップアップの もういちど で、はじめからやり直せる', (tester) async {
         await pumpScreen(tester, char: 'い', mode: PracticeMode.strokeOrder);
-        await traceAll(tester, 'い');
+        await traceAll(tester, strokeOrders, 'い');
 
         await chooseDone(tester, 'もういちど');
 
         expect(find.byType(KakijunView), findsOneWidget);
-        await traceAll(tester, 'い');
+        await traceAll(tester, strokeOrders, 'い');
         await waitForDone(tester);
       });
 
@@ -834,13 +802,49 @@ void main() {
           onCompleted: (_) async => completed++,
         );
 
-        await traceAll(tester, 'い');
+        await traceAll(tester, strokeOrders, 'い');
         await advance(tester);
-        await traceAll(tester, 'い');
+        await traceAll(tester, strokeOrders, 'い');
         await waitForDone(tester);
 
         // 記録の並びが無い（SPEC 4.2）。
         expect(completed, 0);
+      });
+
+      testWidgets('1 字めをかきじゅん、2 字めをお手本で書いた語も残さない', (tester) async {
+        var completed = 0;
+        await pumpScreen(
+          tester,
+          chars: ['い', 'こ'],
+          mode: PracticeMode.strokeOrder,
+          onCompleted: (_) async => completed++,
+        );
+
+        await traceAll(tester, strokeOrders, 'い');
+        await advance(tester);
+        await tapMode(tester, 'おてほん');
+        await drawLine(tester);
+        await tester.pump();
+        await tapDone(tester);
+        await waitForDone(tester);
+
+        // 記録はお手本で書いた字のぶんだけ。並びが欠けた語は残さない（SPEC 4.2）。
+        expect(completed, 0);
+        expect(store.attempts('い'), isEmpty);
+        expect(store.attempts('こ'), hasLength(1));
+      });
+
+      testWidgets('書き順データの無い字は、できた！で進めても記録を作らない', (tester) async {
+        await pumpScreen(tester, char: '「', mode: PracticeMode.strokeOrder);
+        await tester.pumpAndSettle();
+
+        await tester.runAsync(
+          () => tester.tap(find.widgetWithText(FilledButton, 'できた！')),
+        );
+        await waitForDone(tester);
+
+        // 動かしたのは KanjiVG の字形の上だけ（SPEC 6.3）。
+        expect(store.attempts('「'), isEmpty);
       });
     });
 
