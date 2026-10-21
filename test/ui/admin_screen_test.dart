@@ -480,6 +480,10 @@ void main() {
     await tester.tap(find.text('ぜんぶ消す'));
     await tester.pumpAndSettle();
     expect(find.textContaining('集めた字も版も消えません'), findsOneWidget);
+    // 記録ごと消すと、ひらいた語も閉じ直す。書き直させたいだけの親を
+    // 星を下ろすほうへ導く（SPEC 7.4）。
+    expect(find.textContaining('また閉じます'), findsOneWidget);
+    expect(find.textContaining('星を下ろしてください'), findsOneWidget);
 
     await tester.runAsync(
       () => tester.tap(find.widgetWithText(FilledButton, '消す')),

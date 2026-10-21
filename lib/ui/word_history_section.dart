@@ -43,6 +43,7 @@ class WordHistorySection extends StatelessWidget {
         Text(
           '書いた字は消えません。星を下ろすと記録は残したまま、'
           '子供の一覧では「まだ書いていない語」になります。'
+          '記録ごと消すと、その語でひらいた ことばも閉じ直します。'
           '（${history.length} 語）',
           style: const TextStyle(color: Color(0xff9c948a)),
         ),
@@ -169,7 +170,9 @@ class WordHistorySection extends StatelessWidget {
         title: Text('${session.current.displayName} の記録を消しますか？'),
         content: const Text(
           '「このことばを書けた」という記録を消します。'
-          '集めた字も版も消えません。',
+          '集めた字も版も消えません。'
+          '書いたぶんだけ ひらいた ことばは、また閉じます。'
+          'もう一度書かせたいだけなら、星を下ろしてください。',
         ),
         actions: [
           TextButton(
