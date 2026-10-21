@@ -313,9 +313,7 @@ class _WritingScreenState extends State<WritingScreen>
     // なぞりはフォントに入らない。ほめたうえで、次の段へ誘う（SPEC 7.1）。
     await _completeChar(
       praise: widget.speaker.speak(
-        _mode == PracticeMode.trace
-            ? 'なぞれたね！ こんどは じぶんで かいてみよう'
-            : 'できたね！',
+        _mode == PracticeMode.trace ? 'なぞれたね！ こんどは じぶんで かいてみよう' : 'できたね！',
       ),
     );
   }
@@ -366,9 +364,7 @@ class _WritingScreenState extends State<WritingScreen>
 
   /// 書かせる字を全部書き終えた。知らせて、次を選ばせる。
   Future<void> _completeAll() async {
-    final ids = [
-      for (final index in _writable) ?_saved[index],
-    ];
+    final ids = [for (final index in _writable) ?_saved[index]];
     // かきじゅんで進めた字が混じると、記録の並びが欠ける。
     // 欠けた並びを「書き終えた語」として残さない（SPEC 4.2）。
     if (ids.length == _writable.length) await widget.onCompleted?.call(ids);
@@ -450,8 +446,7 @@ class _WritingScreenState extends State<WritingScreen>
     if (index >= order.strokeCount) return 0;
 
     // お手本は viewBox 四方。書いた線は em 空間（0..1000）。
-    final model =
-        order.strokeLength(index) * 1000 / StrokeOrder.viewBox;
+    final model = order.strokeLength(index) * 1000 / StrokeOrder.viewBox;
     if (model <= 0) return 1;
     return (_inkLength(active) / model).clamp(0.0, 1.0);
   }
@@ -517,10 +512,11 @@ class _WritingScreenState extends State<WritingScreen>
     // タブレットでは、お手本と絵を大きくする。
     final wide = size.shortestSide >= 600;
 
+    // 見出しの帯では 1 行に並べる。折り返すと帯の高さを越えて本文に重なる。
     final modeBar = ModeBar(
       mode: _mode,
       onChanged: _canSwitchMode ? _setMode : null,
-      columns: landscape ? null : 2,
+      columns: landscape ? ModeBar.modes.length : 2,
     );
 
     return Scaffold(
@@ -529,8 +525,14 @@ class _WritingScreenState extends State<WritingScreen>
         toolbarHeight: 76,
         leadingWidth: BackCaptionButton.width,
         leading: const BackCaptionButton(),
+        // 見出しの帯は「もどる」・モード・「つぎの ことば」で埋まる。
+        // 間を詰めて、小さいスマホを横にしてもモードを縮めずに入れる。
+        titleSpacing: 4,
         // 横長では幅が余るので、モードは見出しの帯に並べる。
-        title: landscape ? modeBar : null,
+        // それでも入らない幅では、折り返さずに縮める（はみ出すよりよい）。
+        title: landscape
+            ? FittedBox(fit: BoxFit.scaleDown, child: modeBar)
+            : null,
         centerTitle: true,
         actions: [
           // 出された語が書けない・知らないときに、そこで手が止まる。
@@ -567,16 +569,17 @@ class _WritingScreenState extends State<WritingScreen>
 
   /// 縦に持ったとき。上から 語の並び・お手本とモード・書き取り面・ボタン。
   Widget _buildPortrait({required bool wide, required Widget modeBar}) {
+    // 幅の狭いスマホでは、モードの 2 列を残してお手本のほうを縮める。
+    final room =
+        MediaQuery.sizeOf(context).width - 32 - 16 - ModeBar.widthFor(2);
+    final model = min(wide ? 180.0 : 140.0, room);
     return Column(
       children: [
-        if (_hasSteps) ...[
-          _buildSteps(wide: wide),
-          const SizedBox(height: 12),
-        ],
+        if (_hasSteps) ...[_buildSteps(wide: wide), const SizedBox(height: 12)],
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _buildModel(size: wide ? 180 : 140),
+            _buildModel(size: model),
             const SizedBox(width: 16),
             modeBar,
           ],
@@ -913,8 +916,7 @@ class _WritingScreenState extends State<WritingScreen>
               label: 'できた！',
               filled: true,
               onPressed:
-                  (_ink.isEmpty && _mode != PracticeMode.strokeOrder) ||
-                      _busy
+                  (_ink.isEmpty && _mode != PracticeMode.strokeOrder) || _busy
                   ? null
                   : _finish,
             ),

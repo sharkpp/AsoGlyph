@@ -82,6 +82,7 @@ void main() {
       bool traceThin = false,
       ValueChanged<PracticeMode>? onModeChanged,
       Future<void> Function(List<String>)? onCompleted,
+      bool canSkip = false,
     }) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -95,6 +96,7 @@ void main() {
             strokeOrders: strokeOrders,
             onModeChanged: onModeChanged,
             onCompleted: onCompleted,
+            canSkip: canSkip,
           ),
         ),
       );
@@ -916,6 +918,38 @@ void main() {
           expect(tester.takeException(), isNull);
           final canvas = tester.getRect(find.byType(InkCanvas));
           expect(canvas.width, closeTo(canvas.height, 1), reason: '正方形を保つ');
+        });
+      }
+
+      // 小さいスマホ。おまかせでは見出しの帯に「つぎの ことば」も並ぶ。
+      for (final (name, size) in [
+        ('小さいスマホ縦', const Size(320, 568)),
+        ('小さいスマホ横', const Size(568, 320)),
+      ]) {
+        testWidgets('$nameで、おまかせでも溢れない', (tester) async {
+          useSize(tester, size);
+          await pumpScreen(tester, chars: ['ね', 'こ'], canSkip: true);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          // モードは見出しの帯の中に収まり、本文に重ならない。
+          final bar = tester.getRect(find.byType(ModeBar));
+          final appBar = tester.getRect(find.byType(AppBar));
+          if (size.width > size.height) {
+            expect(bar.bottom, lessThanOrEqualTo(appBar.bottom));
+          }
+          expect(bar.right, lessThanOrEqualTo(size.width));
+          // 押せる大きさは残す（SPEC 9）。
+          for (final tile in tester.widgetList<InkWell>(
+            find.descendant(
+              of: find.byType(ModeBar),
+              matching: find.byType(InkWell),
+            ),
+          )) {
+            final rect = tester.getRect(find.byWidget(tile));
+            expect(rect.width, greaterThanOrEqualTo(64));
+            expect(rect.height, greaterThanOrEqualTo(64));
+          }
         });
       }
 

@@ -42,8 +42,17 @@ class ModeBar extends StatelessWidget {
     PracticeMode.free => 'じぶんで かいてみよう',
   };
 
-  static const _tileWidth = 76.0;
+  /// タップターゲットの下限ちょうど（SPEC 9）。見出しの帯には「もどる」と
+  /// 「つぎの ことば」も並ぶので、小さいスマホを横にしても 1 行に収める。
+  static const _tileWidth = 64.0;
   static const _gap = 6.0;
+
+  /// [columns] 個を 1 行に並べたときの幅。
+  static double widthFor(int columns) =>
+      columns * _tileWidth + (columns - 1) * _gap;
+
+  /// 全部を 1 行に並べたときの幅。
+  static double get rowWidth => widthFor(modes.length);
 
   @override
   Widget build(BuildContext context) {
@@ -53,8 +62,7 @@ class ModeBar extends StatelessWidget {
       runSpacing: _gap,
       alignment: WrapAlignment.center,
       children: [
-        for (final MapEntry(key: value, value: (icon, label))
-            in modes.entries)
+        for (final MapEntry(key: value, value: (icon, label)) in modes.entries)
           _ModeTile(
             icon: icon,
             label: label,
@@ -64,10 +72,7 @@ class ModeBar extends StatelessWidget {
       ],
     );
     if (columns == null) return tiles;
-    return SizedBox(
-      width: columns * _tileWidth + (columns - 1) * _gap,
-      child: tiles,
-    );
+    return SizedBox(width: widthFor(columns), child: tiles);
   }
 }
 
@@ -113,13 +118,24 @@ class _ModeTile extends StatelessWidget {
               children: [
                 Icon(icon, size: 26, color: color),
                 const SizedBox(height: 2),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.1,
-                    color: color,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                // 「かきじゅん」は枠いっぱいになる。折り返すと 2 行になって
+                // 枠からはみ出すので、入らなければ縮める。
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.1,
+                        color: color,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ),
               ],
