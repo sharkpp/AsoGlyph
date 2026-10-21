@@ -73,7 +73,7 @@ List<Word> openWordsOf(Session session) => openWords(
   session.current,
   session.books.all,
   unlocked: session.settings.wordUnlock,
-  written: session.attempts.hasWritten,
+  written: session.attempts.writtenWords.contains,
 );
 
 /// 語を書き終えたときの結末。

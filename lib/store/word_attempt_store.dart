@@ -99,11 +99,12 @@ class WordAttemptStore extends ChangeNotifier {
   int countOf(String word) =>
       _all.where((attempt) => attempt.word == word).length;
 
-  /// その語を最後まで書いたことがあるか。
+  /// 最後まで書いたことのある語。
   ///
   /// 単語帳の語をひらく手がかり（SPEC 7.4）。印を伏せても記録は残るので、
-  /// 一度ひらいた語は閉じない。
-  bool hasWritten(String word) => _all.any((attempt) => attempt.word == word);
+  /// 一度ひらいた語は閉じない。一覧では語ごとに引くので、記録をなめるのは
+  /// ここで 1 回だけにする。
+  Set<String> get writtenWords => {for (final attempt in _all) attempt.word};
 
   /// その語に「書けた」の印（星）を出すか（SPEC 4.2）。
   ///

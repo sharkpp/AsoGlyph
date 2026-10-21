@@ -263,9 +263,7 @@ class _WritingScreenState extends State<WritingScreen>
     if (kakijun == null) {
       _kakijun = KakijunController(order)..addListener(_onKakijunChanged);
     } else {
-      kakijun
-        ..order = order
-        ..reset();
+      kakijun.order = order;
     }
   }
 

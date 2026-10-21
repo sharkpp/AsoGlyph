@@ -137,6 +137,20 @@ void main() {
     });
   });
 
+  test('同じ字を据え直しても、はじめからやり直す', () {
+    // 語に同じ字が続くとき。1 回の通知で済む。
+    final order = library['い']!;
+    final controller = KakijunController(order);
+    traceStroke(controller, 0);
+    var notified = 0;
+    controller.addListener(() => notified++);
+
+    controller.order = order;
+    expect(controller.stroke, 0);
+    expect(controller.progress, 0);
+    expect(notified, 1);
+  });
+
   test('はじめからやり直せる', () {
     final controller = KakijunController(library['い']!);
     traceStroke(controller, 0);

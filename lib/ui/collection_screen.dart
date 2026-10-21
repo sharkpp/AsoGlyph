@@ -62,6 +62,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
   }
 
   Widget _buildScreen(BuildContext context) {
+    // 単語帳ごとに語を数え直すので、1 回の描き直しで 1 度だけ作る。
+    final folders = _folders;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xfffaf7f0),
@@ -88,14 +90,14 @@ class _CollectionScreenState extends State<CollectionScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             // 語が 1 つも無ければ、おまかせも出しようがない（SPEC 7.3）。
-            if (_folders.isNotEmpty) ...[
+            if (folders.isNotEmpty) ...[
               _PracticeCard(onTap: () => _practice(context)),
               const SizedBox(height: 8),
               const _SectionLabel(icon: Icons.folder_open, text: 'ことば'),
               _Tiles(
                 minWidth: 168,
                 children: [
-                  for (final (index, folder) in _folders.indexed)
+                  for (final (index, folder) in folders.indexed)
                     _BookFolder(
                       folder: folder,
                       books: books,

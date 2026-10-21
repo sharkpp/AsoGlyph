@@ -81,7 +81,7 @@ class WordScreen extends StatelessWidget {
         book,
         chars,
         unlocked: session.settings.wordUnlock,
-        written: session.attempts.hasWritten,
+        written: session.attempts.writtenWords.contains,
       ))
         word.text,
     };

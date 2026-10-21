@@ -21,11 +21,14 @@ class KakijunController extends ChangeNotifier {
 
   StrokeOrder get order => _order;
 
-  /// 字が替わったら、はじめからやり直す。
+  /// 字を据え直して、はじめからやり直す。
+  ///
+  /// 同じ字でもやり直す（語に同じ字が続くとき・もういちど のとき）。
   set order(StrokeOrder value) {
-    if (identical(value, _order)) return;
-    _order = value;
-    _paths = _sample(value);
+    if (!identical(value, _order)) {
+      _order = value;
+      _paths = _sample(value);
+    }
     reset();
   }
 
