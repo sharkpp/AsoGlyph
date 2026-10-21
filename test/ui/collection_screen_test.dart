@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:asoglyph/audio/speaker.dart';
 import 'package:asoglyph/ink/stroke.dart';
 import 'package:asoglyph/kanjivg/stroke_order.dart';
@@ -7,12 +9,14 @@ import 'package:asoglyph/model/word.dart';
 import 'package:asoglyph/store/passcode.dart';
 import 'package:asoglyph/store/sample_store.dart';
 import 'package:asoglyph/store/session.dart';
+import 'package:asoglyph/ui/book_cover.dart';
 import 'package:asoglyph/ui/char_set_screen.dart';
 import 'package:asoglyph/model/user.dart';
 import 'package:asoglyph/ui/captioned_button.dart';
 import 'package:asoglyph/ui/collection_screen.dart';
 import 'package:asoglyph/ui/mode_bar.dart';
 import 'package:asoglyph/ui/user_picker.dart';
+import 'package:asoglyph/ui/word_image_view.dart';
 import 'package:asoglyph/ui/word_screen.dart';
 import 'package:asoglyph/ui/writing_screen.dart';
 import 'package:flutter/material.dart';
@@ -33,6 +37,12 @@ Sample _written(String char, {PracticeMode mode = PracticeMode.copy}) =>
         ]),
       ],
     );
+
+/// 1 画素の PNG。`Image.memory` が読める必要がある。
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmM'
+  'IQAAAABJRU5ErkJggg==',
+);
 
 /// 束ごとの字数。小書きを足してひらがなとカタカナで違う（カタカナは「ー」がある）。
 final hiragana = CharSet.hiragana.chars.length;
@@ -578,6 +588,76 @@ void main() {
       expect(find.text('バス'), findsNothing);
       // 字が読めない子にも、どのフォルダを開いたかが分かる（SPEC 2）。
       expect(speaker.spoken.last, 'ひらがなのことば');
+    });
+
+    group('表紙', () {
+      /// 絵つきの語を [withImages] 語ぶん入れた単語帳を作り、その人に割り振る。
+      Future<WordBook> addBook(
+        WidgetTester tester, {
+        required int withImages,
+        bool cover = false,
+      }) async {
+        final book = await tester.runAsync(() async {
+          Future<String> image(String name) => session.books.addImage(
+            _png,
+            fileName: '$name.png',
+          );
+          const texts = ['ねこ', 'いぬ', 'とり', 'うし'];
+          return session.books.add(
+            WordBook(
+              id: '',
+              name: 'どうぶつ',
+              words: [
+                for (final (index, text) in texts.indexed)
+                  Word(
+                    text: text,
+                    reading: text,
+                    image: index < withImages ? await image(text) : null,
+                  ),
+              ],
+              cover: cover ? await image('zoo') : null,
+            ),
+          );
+        });
+        await useOnly(tester, {'どうぶつ'});
+        return book!;
+      }
+
+      Finder inFolder(Finder matching) =>
+          find.descendant(of: find.byType(BookCover), matching: matching);
+
+      testWidgets('選んだ表紙があれば、その絵だけを出す', (tester) async {
+        final book = await addBook(tester, withImages: 4, cover: true);
+        await pumpScreen(tester);
+
+        final views = tester.widgetList<WordImageView>(
+          inFolder(find.byType(WordImageView)),
+        );
+        expect(views.map((view) => view.image), [book.cover]);
+      });
+
+      testWidgets('選んでいなければ、語の絵を前から 3 枚まで重ねる', (tester) async {
+        final book = await addBook(tester, withImages: 4);
+        await pumpScreen(tester);
+
+        final views = tester.widgetList<WordImageView>(
+          inFolder(find.byType(WordImageView)),
+        );
+        // 前の語の絵ほど上に重なる（あとに描かれる）。
+        expect(views.map((view) => view.image), [
+          book.words[2].image,
+          book.words[1].image,
+          book.words[0].image,
+        ]);
+      });
+
+      testWidgets('絵が 1 枚も無ければ、最初の語を字で出す', (tester) async {
+        await addBook(tester, withImages: 0);
+        await pumpScreen(tester);
+
+        expect(inFolder(find.byType(WordImageView)), findsNothing);
+        expect(inFolder(find.text('ねこ')), findsOneWidget);
+      });
     });
 
     testWidgets('書ける語が無ければ、おまかせもフォルダも出さない', (tester) async {

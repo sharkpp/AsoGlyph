@@ -152,6 +152,34 @@ void main() {
     expect(await tester.runAsync(() => books.readImage(image!)), isNull);
   });
 
+  testWidgets('表紙を外すと、単語帳から外れて絵も片づく', (tester) async {
+    final book = await tester.runAsync(() async {
+      final cover = await books.addImage(_png, fileName: 'zoo.png');
+      return books.add((await makeBook()).withCover(cover));
+    }) as WordBook;
+    await pumpEditor(tester, book);
+    await tester.pumpAndSettle();
+
+    expect(find.text('表紙'), findsOneWidget);
+    expect(find.byType(WordImageView), findsOneWidget, reason: '表紙の絵');
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('絵を外す'));
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pumpAndSettle();
+
+    expect(books[book.id]!.cover, isNull);
+    expect(await tester.runAsync(() => books.readImage(book.cover!)), isNull);
+  });
+
+  testWidgets('内蔵の単語帳では表紙を選ばせない', (tester) async {
+    final book = books.all.firstWhere((book) => book.isBundled);
+    await pumpEditor(tester, book);
+
+    expect(find.text('表紙'), findsNothing);
+  });
+
   testWidgets('書き出す形を選ばせる', (tester) async {
     final book = await tester.runAsync(makeBook) as WordBook;
     await pumpEditor(tester, book);
@@ -172,8 +200,18 @@ void main() {
     await tester.pumpAndSettle();
 
     // 選ぶ画面を開いて探し直すより、そのまま落とせるほうが早い。
-    expect(find.byType(DropTarget), findsOneWidget);
-    expect(find.textContaining('ここに絵を落としても入ります'), findsOneWidget);
+    final dialog = find.byType(AlertDialog);
+    expect(
+      find.descendant(of: dialog, matching: find.byType(DropTarget)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: find.textContaining('ここに絵を落としても入ります'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('かっこの中は薄く出す', (tester) async {

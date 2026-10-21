@@ -24,6 +24,7 @@ class WordBookFormatException implements Exception {
 /// name: どうぶつ
 /// author: さめ
 /// description: 4 歳向け。ひらがなだけで書ける語
+/// cover: zoo.png
 /// words:
 ///   - text: ねこ
 ///     reading: ねこ
@@ -55,6 +56,8 @@ WordBook parseWordBookYaml(
     // 作った人と概要は任意。無ければ持たない（SPEC 7.4）。
     author: _text(document['author']),
     description: _text(document['description']),
+    // 表紙は名前だけが載る。中身は単語帳ファイル（.asodict）の側にある。
+    cover: _text(document['cover']),
     words: [
       for (final (index, entry) in words.indexed) _word(entry, index + 1),
     ],

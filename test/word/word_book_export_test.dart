@@ -28,6 +28,17 @@ void main() {
       expect(back.words.map((word) => word.text), ['ねこ', '100', 'いぬ']);
       expect(back.words.first.tags, ['どうぶつ']);
       expect(back.words.last.image, 'dog.png');
+      expect(back.cover, isNull, reason: '選んでいなければ持たない');
+    });
+
+    test('表紙も書き出して、読み戻せる', () {
+      final back = parseWordBookYaml(
+        encodeWordBookYaml(_book.withCover('zoo.png')),
+        id: 'x',
+        fallbackName: 'x',
+      );
+
+      expect(back.cover, 'zoo.png');
     });
 
     test('作った人と概要も書き出して、読み戻せる', () {
@@ -111,6 +122,30 @@ void main() {
 
       expect(back.book.words.last.image, isNull);
       expect(back.images, isEmpty);
+    });
+
+    test('表紙も絵ごと書き出して読み戻せる', () async {
+      final bundle = await encodeWordBookBundle(
+        _book.withCover('zoo.png'),
+        (id) async => _bytes('PNG-$id'),
+      );
+
+      final back = parseWordBookBundle(bundle, name: 'どうぶつ');
+
+      expect(back.book.cover, 'zoo.png');
+      expect(utf8.decode(back.images['zoo.png']!), 'PNG-zoo.png');
+    });
+
+    test('読めなかった表紙は、名前ごと落とす', () async {
+      final bundle = await encodeWordBookBundle(
+        _book.withCover('zoo.png'),
+        (id) async => id == 'dog.png' ? _bytes('PNG-DATA') : null,
+      );
+
+      final back = parseWordBookBundle(bundle, name: 'どうぶつ');
+
+      expect(back.book.cover, isNull);
+      expect(back.images.keys, ['dog.png']);
     });
 
     test('関係ないファイルが入っていても読める', () async {

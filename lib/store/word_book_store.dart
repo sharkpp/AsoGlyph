@@ -218,17 +218,19 @@ class WordBookStore extends ChangeNotifier {
     return ids;
   }
 
-  /// 語の指す絵を、端末に入れた絵の id へ付け替える。
-  WordBook _relinked(WordBook book, Map<String, String> ids) => book.copyWith(
-    words: [
-      for (final word in book.words)
-        word.image == null
-            ? word
-            : ids[word.image!] == null
-            ? word.withoutImage()
-            : word.copyWith(image: ids[word.image!]),
-    ],
-  );
+  /// 語と表紙の指す絵を、端末に入れた絵の id へ付け替える。
+  WordBook _relinked(WordBook book, Map<String, String> ids) => book
+      .copyWith(
+        words: [
+          for (final word in book.words)
+            word.image == null
+                ? word
+                : ids[word.image!] == null
+                ? word.withoutImage()
+                : word.copyWith(image: ids[word.image!]),
+        ],
+      )
+      .withCover(ids[book.cover]);
 
   /// 単語帳を足す。取り込みでも、その場で作るときでも通る道はここ 1 つ。
   Future<WordBook> add(
@@ -242,6 +244,7 @@ class WordBookStore extends ChangeNotifier {
       words: book.words,
       author: book.author,
       description: book.description,
+      cover: book.cover,
       source: source,
     );
     // 同じミリ秒に何冊も入る（内蔵の辞書は起動時にまとめて入る）。時刻だけでは
@@ -300,6 +303,7 @@ class WordBookStore extends ChangeNotifier {
       words: book.words,
       author: book.author,
       description: book.description,
+      cover: book.cover,
     ),
   );
 
@@ -355,16 +359,12 @@ class WordBookStore extends ChangeNotifier {
   /// もう読んである絵。まだなら null（[readImage] で読む）。
   Uint8List? cachedImage(String id) => _imageCache[id];
 
-  /// どの語からも指されていない絵を片づける。
+  /// どの語からも表紙からも指されていない絵を片づける。
   ///
   /// 絵は記録ではなく持ち物なので、消えても失われるものはない（SPEC 4.1 の
   /// 「削除しない」は書いた記録の話）。放っておくと端末の中に溜まる。
   Future<void> _sweepImages() async {
-    final used = {
-      for (final book in _all)
-        for (final word in book.words)
-          if (word.image != null) word.image!,
-    };
+    final used = {for (final book in _all) ...book.images};
     final stored = await _images.findKeys(_db);
     final orphans = stored.where((id) => !used.contains(id)).toList();
     if (orphans.isEmpty) return;
@@ -378,6 +378,7 @@ class WordBookStore extends ChangeNotifier {
     'name': book.name,
     'author': book.author,
     'description': book.description,
+    'cover': book.cover,
     'source': book.source,
     'words': [
       for (final word in book.words)
@@ -395,6 +396,7 @@ class WordBookStore extends ChangeNotifier {
     name: record['name']! as String,
     author: record['author'] as String?,
     description: record['description'] as String?,
+    cover: record['cover'] as String?,
     source: record['source'] as String?,
     words: [
       for (final word in (record['words']! as List).cast<Map<String, Object?>>())

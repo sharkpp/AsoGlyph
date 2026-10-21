@@ -42,6 +42,7 @@ String encodeWordBookYaml(WordBook book) {
   if (book.description != null) {
     out.writeln('description: ${_scalar(book.description!)}');
   }
+  if (book.cover != null) out.writeln('cover: ${_scalar(book.cover!)}');
 
   out.writeln('words:');
 
@@ -85,8 +86,19 @@ Future<Uint8List> encodeWordBookBundle(
     archive.addFile(ArchiveFile.bytes('$_imageDir/$image', bytes));
   }
 
+  final cover = book.cover;
+  final coverBytes = cover == null ? null : await readImage(cover);
+  if (coverBytes != null) {
+    archive.addFile(ArchiveFile.bytes('$_imageDir/$cover', coverBytes));
+  }
+
   archive.addFile(
-    ArchiveFile.string(_manifest, encodeWordBookYaml(book.copyWith(words: words))),
+    ArchiveFile.string(
+      _manifest,
+      encodeWordBookYaml(
+        book.copyWith(words: words).withCover(coverBytes == null ? null : cover),
+      ),
+    ),
   );
   return ZipEncoder().encodeBytes(archive);
 }
@@ -103,7 +115,7 @@ class WordBookBundle {
 
 /// 単語帳ファイルを読む。
 ///
-/// 中の絵は、語が指しているものだけを拾う。関係ないファイルが入っていても
+/// 中の絵は、語と表紙が指しているものだけを拾う。関係ないファイルが入っていても
 /// 無視する（親が手で zip を組み直すこともある）。
 WordBookBundle parseWordBookBundle(Uint8List bytes, {required String name}) {
   final Archive archive;
@@ -126,10 +138,7 @@ WordBookBundle parseWordBookBundle(Uint8List bytes, {required String name}) {
     fallbackName: name,
   );
 
-  final wanted = {
-    for (final word in book.words)
-      if (word.image != null) word.image!,
-  };
+  final wanted = book.images;
   final images = {
     for (final file in archive.files)
       if (file.isFile && file.name.startsWith('$_imageDir/'))

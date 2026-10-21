@@ -12,11 +12,11 @@ import '../store/session.dart';
 import '../store/word_book_store.dart';
 import 'about.dart';
 import 'admin_screen.dart';
+import 'book_cover.dart';
 import 'char_set_screen.dart';
 import 'passcode_gate.dart';
 import 'practice_session.dart';
 import 'user_picker.dart';
-import 'word_image_view.dart';
 import 'word_screen.dart';
 
 /// アプリの入口（SPEC 9.2）。
@@ -161,7 +161,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
               done: words
                   .where((word) => session.attempts.isMarked(word.text))
                   .length,
-              cover: words.where((word) => word.image != null).firstOrNull,
+              words: words,
             ),
     ];
   }
@@ -261,7 +261,7 @@ class _Folder {
     required this.book,
     required this.total,
     required this.done,
-    required this.cover,
+    required this.words,
   });
 
   final WordBook book;
@@ -272,8 +272,8 @@ class _Folder {
   /// そのうち「書けた」の星が出ている語の数。
   final int done;
 
-  /// 表紙にする語。絵のある語のうち、並びのいちばん前。
-  final Word? cover;
+  /// 書ける語。表紙はここから作る。
+  final List<Word> words;
 }
 
 /// フォルダの色。隣り合うフォルダが見分けられればよい。
@@ -369,7 +369,6 @@ class _BookFolder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final cover = folder.cover;
 
     return Semantics(
       button: true,
@@ -420,29 +419,10 @@ class _BookFolder extends StatelessWidget {
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(8),
-                            child: LayoutBuilder(
-                              builder: (context, constraints) => Center(
-                                child: cover == null
-                                    // 絵が無ければ、中の最初の語を出す。
-                                    // 長い語は、切らずに縮めて収める。
-                                    ? FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          folder.book.words.first.display,
-                                          maxLines: 1,
-                                          style: TextStyle(
-                                            fontSize:
-                                                constraints.maxHeight * 0.45,
-                                            color: const Color(0xff6f665c),
-                                          ),
-                                        ),
-                                      )
-                                    : WordImageView(
-                                        image: cover.image!,
-                                        books: books,
-                                        size: constraints.maxHeight,
-                                      ),
-                              ),
+                            child: BookCover(
+                              book: folder.book,
+                              words: folder.words,
+                              books: books,
                             ),
                           ),
                         ),

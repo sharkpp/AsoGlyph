@@ -3,7 +3,7 @@
 //   dart run tool/word_book/pack.dart <フォルダ> [出力先]
 //
 // フォルダには単語帳の YAML を 1 つ置き、絵は同じフォルダに並べる。
-// YAML の `image:` に書いたファイル名だけを拾って zip に入れる。
+// YAML の `image:` と `cover:`（表紙）に書いたファイル名だけを拾って zip に入れる。
 //
 //   work/どうぶつ/
 //     どうぶつ.yaml     ← image: cat.webp と書く

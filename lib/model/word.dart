@@ -134,6 +134,7 @@ class WordBook {
     required this.words,
     this.author,
     this.description,
+    this.cover,
     this.source,
   });
 
@@ -154,6 +155,13 @@ class WordBook {
   /// 単語帳はいくつでも作れるので、一覧で見分けるのに要る。
   final String? description;
 
+  /// 表紙の絵（SPEC 9.2）。任意。持ち方は [Word.image] と同じ。
+  ///
+  /// 字が読めない子は、色と表紙の絵でフォルダを覚える。中の語の絵では
+  /// その単語帳を言い表せないことがあるので、親が選べるようにする。
+  /// 選ばなければ、中の語の絵を重ねて出す。
+  final String? cover;
+
   /// どこから来たか。内蔵の単語帳だけが持つ（資産のパス）。
   final String? source;
 
@@ -173,12 +181,14 @@ class WordBook {
     List<Word>? words,
     String? author,
     String? description,
+    String? cover,
   }) => WordBook(
     id: id ?? this.id,
     name: name ?? this.name,
     words: words ?? this.words,
     author: author ?? this.author,
     description: description ?? this.description,
+    cover: cover ?? this.cover,
     source: source,
   );
 
@@ -194,6 +204,7 @@ class WordBook {
     words: words,
     author: author,
     description: description,
+    cover: cover,
     source: source,
   );
 
@@ -206,8 +217,26 @@ class WordBook {
     words: words,
     author: author,
     description: description,
+    cover: cover,
     source: source,
   );
+
+  /// 表紙を替えた単語帳。[copyWith] では null を渡せない（表紙を外すのに要る）。
+  WordBook withCover(String? cover) => WordBook(
+    id: id,
+    name: name,
+    words: words,
+    author: author,
+    description: description,
+    cover: cover,
+    source: source,
+  );
+
+  /// 単語帳が持つ絵。語の絵と表紙。
+  Set<String> get images => {
+    ?cover,
+    for (final word in words) ?word.image,
+  };
 
   /// この単語帳に出てくる字。
   Set<String> get chars => {

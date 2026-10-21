@@ -452,6 +452,72 @@ void main() {
       expect(await books.readImage(orphan), isNull);
     });
 
+    test('表紙の絵は片づけない', () async {
+      final books = await openMemoryWordBooks();
+      final cover = await books.addImage(
+        Uint8List.fromList([1]),
+        fileName: 'a.png',
+      );
+      final book = await books.add(
+        WordBook(
+          id: '',
+          name: 'え',
+          words: const [Word(text: 'ねこ', reading: 'ねこ')],
+          cover: cover,
+        ),
+      );
+      await books.save(book);
+
+      expect(await books.readImage(cover), isNotNull);
+
+      // 表紙を外せば、その絵も片づく。
+      await books.save(book.withCover(null));
+      expect(books[book.id]!.cover, isNull);
+      expect(await books.readImage(cover), isNull);
+    });
+
+    test('表紙は開き直しても、コピーを作っても残る', () async {
+      final db = await openMemoryDatabase();
+      final books = await openMemoryWordBooks(db);
+      final cover = await books.addImage(
+        Uint8List.fromList([1]),
+        fileName: 'a.png',
+      );
+      final book = await books.add(
+        WordBook(
+          id: '',
+          name: 'え',
+          words: const [Word(text: 'ねこ', reading: 'ねこ')],
+          cover: cover,
+        ),
+      );
+
+      final copy = await books.copy(book, name: 'えのコピー');
+      expect(copy.cover, cover);
+
+      final reopened = await openMemoryWordBooks(db);
+      expect(reopened[book.id]!.cover, cover);
+    });
+
+    test('単語帳ファイルの表紙は、端末に入れた絵へ付け替える', () async {
+      final books = await openMemoryWordBooks();
+      final bytes = await encodeWordBookBundle(
+        const WordBook(
+          id: '',
+          name: 'え',
+          words: [Word(text: 'ねこ', reading: 'ねこ')],
+          cover: 'zoo.png',
+        ),
+        (id) async => Uint8List.fromList([9]),
+      );
+
+      final book = await books.importBundle(bytes, name: 'え');
+
+      // 入れ物の中の名前のままでは、次に開いたときに読めない。
+      expect(book.cover, isNot('zoo.png'));
+      expect(await books.readImage(book.cover!), [9]);
+    });
+
     test('絵を外すと、その絵も片づく', () async {
       final books = await openMemoryWordBooks();
       final id = await books.addImage(

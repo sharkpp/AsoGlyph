@@ -1,9 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:desktop_drop/desktop_drop.dart';
 
 import '../export/file_save.dart';
 import '../export/font_export.dart' show sanitizeFileName;
@@ -12,8 +10,7 @@ import '../model/word.dart';
 import '../store/word_book_store.dart';
 import '../word/reading.dart';
 import '../word/word_book_export.dart';
-import '../word/word_image.dart';
-import 'file_types.dart';
+import 'image_pick_field.dart';
 import 'reading_input.dart';
 import 'word_book_section.dart';
 import 'word_image_view.dart';
@@ -72,6 +69,8 @@ class _WordBookEditorState extends State<WordBookEditor> {
           padding: const EdgeInsets.all(16),
           children: [
             _BookCredits(book: _book, onEdit: _book.isBundled ? null : _editDetails),
+            // 内蔵は直せない。表紙も選べない。
+            if (!_book.isBundled) _buildCover(),
             if (_book.isBundled) _buildBundledNote(),
             if (_book.words.isEmpty)
               const Padding(
@@ -99,6 +98,29 @@ class _WordBookEditorState extends State<WordBookEditor> {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 表紙の絵を選ぶ（SPEC 9.2）。選ばなければ、中の語の絵を重ねて出す。
+  Widget _buildCover() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '表紙',
+            style: TextStyle(fontSize: 13, color: Color(0xff9c948a)),
+          ),
+          const SizedBox(height: 4),
+          ImagePickField(
+            image: _book.cover,
+            books: widget.books,
+            onChanged: (cover) => _update(_book.withCover(cover)),
+            note: '選ばなければ、ことばの絵を重ねて表紙にします。',
+          ),
+        ],
       ),
     );
   }
@@ -480,9 +502,6 @@ class _WordDialogState extends State<_WordDialog> {
   );
   late String? _image = widget.initial?.image;
 
-  /// 絵を落とそうとしているか。落とし先がどこかを目で分かるようにする。
-  var _dropping = false;
-
   /// いま書かせることになる字。かっこの外だけ。
   List<String> get _writable =>
       Word(text: _text.text.trim(), reading: '').chars;
@@ -494,61 +513,8 @@ class _WordDialogState extends State<_WordDialog> {
     super.dispose();
   }
 
-  /// 絵を選ぶ（SPEC 7.4）。
-  Future<void> _pickImage() async {
-    final file = await openFile(
-      acceptedTypeGroups: [imageTypeGroup],
-    );
-    if (file == null || !mounted) return;
-    await _accept(await file.readAsBytes(), file.name);
-  }
-
-  /// 落とされた絵を受ける（SPEC 7.4）。
-  ///
-  /// 親は絵をファイルとして持っている。選ぶ画面を開いて探し直すより、
-  /// そのまま落とせるほうが早い。
-  ///
-  /// 落とせるのは web とデスクトップだけ。iOS・Android では [DropTarget] が
-  /// 何もしないので、「絵を選ぶ」がそのまま唯一の道になる。
-  Future<void> _acceptDrop(DropDoneDetails details) async {
-    // まとめて落とされても、語に付く絵は 1 つ。最初のものだけ受ける。
-    final file = details.files.firstOrNull;
-    if (file == null) return;
-    await _accept(await file.readAsBytes(), file.name);
-  }
-
-  /// 大きすぎる絵は断る。縮めない。勝手に縮めると、親が選んだ絵と出てくる絵が
-  /// 違うものになる。何 KB あったかを見せて、選び直してもらう。
-  Future<void> _accept(Uint8List bytes, String fileName) async {
-    if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-
-    if (!isSupportedImage(fileName)) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('入れられるのは PNG・JPEG・WebP・SVG です')),
-      );
-      return;
-    }
-    if (bytes.length > maxImageBytes) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'この絵は ${describeSize(bytes.length)} あります。'
-            '${describeSize(maxImageBytes)} までの絵を選んでください',
-          ),
-        ),
-      );
-      return;
-    }
-
-    final id = await widget.books.addImage(bytes, fileName: fileName);
-    if (mounted) setState(() => _image = id);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final image = _image;
-
     return AlertDialog(
       title: Text(widget.initial == null ? 'ことばを足す' : 'ことばを直す'),
       content: SingleChildScrollView(
@@ -588,75 +554,12 @@ class _WordDialogState extends State<_WordDialog> {
               ),
             ),
             const SizedBox(height: 16),
-            DropTarget(
-              onDragEntered: (_) => setState(() => _dropping = true),
-              onDragExited: (_) => setState(() => _dropping = false),
-              onDragDone: (details) async {
-                setState(() => _dropping = false);
-                await _acceptDrop(details);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: _dropping
-                      ? Theme.of(context).colorScheme.primaryContainer
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: _dropping
-                        ? Theme.of(context).colorScheme.primary
-                        : const Color(0xffe4dfd4),
-                    width: 2,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 64,
-                      height: 64,
-                      child: image == null
-                          ? const Icon(
-                              Icons.image_outlined,
-                              size: 40,
-                              color: Color(0xffbdb4a6),
-                            )
-                          : WordImageView(
-                              image: image,
-                              books: widget.books,
-                              size: 64,
-                            ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: _pickImage,
-                            icon: const Icon(
-                              Icons.add_photo_alternate_outlined,
-                            ),
-                            label: Text(image == null ? '絵を選ぶ' : '絵を変える'),
-                          ),
-                          if (image != null)
-                            TextButton(
-                              onPressed: () => setState(() => _image = null),
-                              child: const Text('絵を外す'),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
+            ImagePickField(
+              image: _image,
+              books: widget.books,
+              onChanged: (image) => setState(() => _image = image),
               // 字が読めない子は、絵でしか語を選べない。
-              '絵があると、字が読めなくても自分で語を選べます。'
-              'ここに絵を落としても入ります。${describeSize(maxImageBytes)} まで。',
-              style: const TextStyle(fontSize: 12, color: Color(0xff9c948a)),
+              note: '絵があると、字が読めなくても自分で語を選べます。',
             ),
           ],
         ),
