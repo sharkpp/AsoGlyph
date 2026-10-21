@@ -339,13 +339,17 @@ class _WritingScreenState extends State<WritingScreen>
       _settling = true;
     });
 
+    // 最後の字なら、待つ前に書き終えた語を残す。ほめ言葉を待つあいだに
+    // 「もどる」で閉じられても、書き終えたことは消えない（SPEC 4.2）。
+    final next = _nextWritable;
+    if (next == null) await _recordCompleted();
+
     await Future.wait([
       Future.any([praise, Future<void>.delayed(_praiseCap)]),
       Future<void>.delayed(_glimpse),
     ]);
     if (!mounted) return;
 
-    final next = _nextWritable;
     if (next == null) {
       await _completeAll();
       return;
@@ -362,13 +366,16 @@ class _WritingScreenState extends State<WritingScreen>
     _prompt();
   }
 
-  /// 書かせる字を全部書き終えた。知らせて、次を選ばせる。
-  Future<void> _completeAll() async {
+  /// 書かせる字を全部書き終えたことを残す。
+  Future<void> _recordCompleted() async {
     final ids = [for (final index in _writable) ?_saved[index]];
     // かきじゅんで進めた字が混じると、記録の並びが欠ける。
     // 欠けた並びを「書き終えた語」として残さない（SPEC 4.2）。
     if (ids.length == _writable.length) await widget.onCompleted?.call(ids);
-    if (!mounted) return;
+  }
+
+  /// 書かせる字を全部書き終えた。知らせて、次を選ばせる。
+  Future<void> _completeAll() async {
 
     final reading = widget.reading;
     if (reading != null) widget.speaker.speak('$reading、かけたね！');

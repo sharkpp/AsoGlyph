@@ -879,6 +879,31 @@ void main() {
         expect(completed!.first, store.attempts('ね').single.id);
       });
 
+      testWidgets('最後の字を書いてすぐに閉じても、書き終えた語は残る', (tester) async {
+        List<String>? completed;
+        await pumpScreen(
+          tester,
+          chars: ['ね', 'こ'],
+          onCompleted: (ids) async => completed = ids,
+        );
+        await drawLine(tester);
+        await tester.pump();
+        await tapDone(tester);
+        await advance(tester);
+        await drawLine(tester);
+        await tester.pump();
+        await tapDone(tester);
+
+        // ほめ言葉を待っているあいだに「もどる」で閉じた。
+        await tester.pumpWidget(const SizedBox());
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+
+        // 字は 2 つとも記録に残っている。語を書き終えたことも残す（SPEC 4.2）。
+        expect(completed, hasLength(2));
+      });
+
       testWidgets('書き終えた字にはチェックが付く', (tester) async {
         await pumpScreen(tester, chars: ['ね', 'こ']);
         expect(find.byType(DoneMark), findsNothing);
