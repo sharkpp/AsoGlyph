@@ -252,6 +252,8 @@ python3 tool/word_book/illustrated_dictionaries.py
   → assets/words/animals_hiragana.asodict       どうぶつ（ひらがな）38 語
   → assets/words/animals_katakana.asodict       どうぶつ（カタカナ）38 語
   → assets/words/body_hiragana.asodict          からだのなまえ（ひらがな）24 語
+  → assets/words/foods_hiragana.asodict         たべもの（ひらがな）40 語
+  → assets/words/foods_katakana.asodict         たべもの（カタカナ）40 語
 ```
 
 集める道具と違って、絵をこのファイルの中で SVG として描く。
@@ -267,6 +269,11 @@ python3 tool/word_book/illustrated_dictionaries.py
   表紙だけは冊を見分けられるように変えてある
 - からだは同じ子の絵で、ことばの場所を赤く囲む。
   せなか・おしりは後ろ姿、つまさき・かかとは横向きの足を添える
+- たべものはひらがな版・カタカナ版とも 40 語で、20 語は同じ絵を
+  字だけ替えて両方に入れる。残りはその字で書くものだけにする
+  （ケーキ・カレーなど長音符の要る語はカタカナ版だけ、
+  みそしる・たこやきなど和食はひらがな版だけ）。
+  並びは くだもの・やさい・ごはん・おやつ
 
 `.asodict` の組み方は `lib/word/word_book_export.dart` と同じ
 （`words.yaml` ＋ `images/` の zip）で、zip までここで閉じる。

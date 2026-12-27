@@ -3,12 +3,14 @@
 
     python3 tool/word_book/illustrated_dictionaries.py
 
-assets/words/ に 4 冊書く。
+assets/words/ に 6 冊書く。
 
     prefectures_hiragana.asodict   とどうふけん（ひらがな） 47 語
     animals_hiragana.asodict       どうぶつ（ひらがな）
     animals_katakana.asodict       どうぶつ（カタカナ）   同じ絵
     body_hiragana.asodict          からだのなまえ（ひらがな）
+    foods_hiragana.asodict         たべもの（ひらがな） 40 語
+    foods_katakana.asodict         たべもの（カタカナ） 40 語
 
 絵はぜんぶこのファイルの中で SVG として描く。既存のイラストは
 写していない。都道府県の特色は、下の表に書いた文字の説明
@@ -1203,6 +1205,510 @@ def body_svg(key: str) -> str:
     return svg(s, "#fdf6e9")
 
 
+
+# ------------------------------------------------------- たべもの
+
+# (絵の名前, ひらがな, カタカナ, 読み, タグ)
+# ひらがな／カタカナが None の語は、その冊には入らない。
+# カタカナが "*" の語は、ひらがなをそのままカタカナに直して両方に入れる。
+# 「ケーキ」「カレー」のように長音符が要る語はひらがなでは書けない
+# （ひらがなに「ー」は無い）ので、カタカナ版だけに入れる。逆に
+# 「みそしる」「たこやき」のような和食はひらがな版だけにする。
+# 両方とも 40 語で、くだもの・やさい・ごはん・おやつの順に並ぶ。
+FOODS = [
+    # くだもの
+    ("apple", "りんご", "*", "りんご", "くだもの"),
+    ("mikan", "みかん", "*", "みかん", "くだもの"),
+    ("strawberry", "いちご", "*", "いちご", "くだもの"),
+    ("banana", "ばなな", "*", "ばなな", "くだもの"),
+    ("watermelon", "すいか", "*", "すいか", "くだもの"),
+    ("peach", "もも", "*", "もも", "くだもの"),
+    ("grapes", "ぶどう", "*", "ぶどう", "くだもの"),
+    ("pear", "なし", None, "なし", "くだもの"),
+    ("persimmon", "かき", None, "かき", "くだもの"),
+    ("chestnut", "くり", None, "くり", "くだもの"),
+    ("plum", "うめ", None, "うめ", "くだもの"),
+    ("melon", None, "メロン", "めろん", "くだもの"),
+    ("lemon", None, "レモン", "れもん", "くだもの"),
+    ("kiwi", None, "キウイ", "きうい", "くだもの"),
+    ("pineapple", None, "パイナップル", "ぱいなっぷる", "くだもの"),
+    ("mango", None, "マンゴー", "まんごー", "くだもの"),
+    # やさい
+    ("tomato", "とまと", "*", "とまと", "やさい"),
+    ("carrot", "にんじん", "*", "にんじん", "やさい"),
+    ("potato", "じゃがいも", "*", "じゃがいも", "やさい"),
+    ("corn", "とうもろこし", "*", "とうもろこし", "やさい"),
+    ("cucumber", "きゅうり", None, "きゅうり", "やさい"),
+    ("eggplant", "なす", None, "なす", "やさい"),
+    ("pumpkin", "かぼちゃ", None, "かぼちゃ", "やさい"),
+    ("onion", "たまねぎ", None, "たまねぎ", "やさい"),
+    ("sweetpotato", "さつまいも", None, "さつまいも", "やさい"),
+    ("shiitake", "しいたけ", None, "しいたけ", "やさい"),
+    ("bellpepper", None, "ピーマン", "ぴーまん", "やさい"),
+    ("broccoli", None, "ブロッコリー", "ぶろっこりー", "やさい"),
+    ("cabbage", None, "キャベツ", "きゃべつ", "やさい"),
+    # ごはん・おかず
+    ("rice", "ごはん", None, "ごはん", "ごはん"),
+    ("onigiri", "おにぎり", "*", "おにぎり", "ごはん"),
+    ("bread", "ぱん", "*", "ぱん", "ごはん"),
+    ("udon", "うどん", "*", "うどん", "ごはん"),
+    ("soba", "そば", None, "そば", "ごはん"),
+    ("sushi", "すし", "*", "すし", "ごはん"),
+    ("salmon", "さけ", "*", "さけ", "おかず"),
+    ("egg", "たまご", "*", "たまご", "おかず"),
+    ("misosoup", "みそしる", None, "みそしる", "おかず"),
+    ("tofu", "とうふ", None, "とうふ", "おかず"),
+    ("natto", "なっとう", None, "なっとう", "おかず"),
+    ("takoyaki", "たこやき", None, "たこやき", "おかず"),
+    ("curry", None, "カレー", "かれー", "ごはん"),
+    ("ramen", None, "ラーメン", "らーめん", "ごはん"),
+    ("pizza", None, "ピザ", "ぴざ", "ごはん"),
+    ("hamburg", None, "ハンバーグ", "はんばーぐ", "おかず"),
+    ("sandwich", None, "サンドイッチ", "さんどいっち", "ごはん"),
+    # おやつ・のみもの
+    ("mochi", "おもち", None, "おもち", "おやつ"),
+    ("dango", "だんご", None, "だんご", "おやつ"),
+    ("senbei", "せんべい", None, "せんべい", "おやつ"),
+    ("tea", "おちゃ", None, "おちゃ", "のみもの"),
+    ("pudding", "ぷりん", "*", "ぷりん", "おやつ"),
+    ("icecream", "あいす", "*", "あいす", "おやつ"),
+    ("milk", "ぎゅうにゅう", "*", "ぎゅうにゅう", "のみもの"),
+    ("cheese", None, "チーズ", "ちーず", "おやつ"),
+    ("yogurt", None, "ヨーグルト", "よーぐると", "おやつ"),
+    ("cake", None, "ケーキ", "けーき", "おやつ"),
+    ("cookie", None, "クッキー", "くっきー", "おやつ"),
+    ("donut", None, "ドーナツ", "どーなつ", "おやつ"),
+    ("chocolate", None, "チョコレート", "ちょこれーと", "おやつ"),
+    ("juice", None, "ジュース", "じゅーす", "のみもの"),
+]
+
+FOOD_BG = ["#fdf0dc", "#fde8ef", "#e6f4e3", "#e3f0fb", "#efe7fb", "#e0f2f1"]
+
+
+def _food_face(cx=200, cy=216, gap=34):
+    """食べ物に付ける小さい顔。どうぶつと同じ「かわいい」寄せ方。"""
+    return (eyes(cx, cy, gap=gap, r=8) + cheeks(cx, cy + 24, gap=gap + 26)
+            + smile(cx, cy + 20, 16))
+
+
+def _plate(cy=308, rx=132):
+    return (ellipse(200, cy, rx, 34, "#ffffff")
+            + ellipse(200, cy - 4, rx - 34, 22, "#eef3f7", stroke=None))
+
+
+def _big_icon(name, face_cy=None):
+    """都道府県の特色の絵を大きくして、顔を足す。"""
+    s = f'<g transform="translate(200 204) scale(2.65)">{icon(name)}</g>'
+    if face_cy is not None:
+        s += _food_face(200, face_cy)
+    return s
+
+
+def food_svg(key: str, index: int) -> str:
+    bg = FOOD_BG[index % len(FOOD_BG)]
+    # 特色の絵と共通のものは大きくして顔を付ける
+    reused = {
+        "apple": 232, "mikan": 238, "strawberry": 224, "peach": 238,
+        "grapes": 252, "pear": 244, "mango": 238, "onigiri": 196,
+    }
+    if key in reused:
+        return svg(_big_icon(key, face_cy=reused[key]), bg)
+    if key == "watermelon":
+        return svg(_big_icon("watermelon") + _food_face(200, 262, gap=40), bg)
+    if key in ("udon", "soba", "natto"):
+        return svg(_big_icon(key) + _food_face(200, 264, gap=36), bg)
+    if key == "takoyaki":
+        return svg(_plate(330) + _big_icon("takoyaki"), bg)
+
+    if key == "banana":
+        s = (path("M104 84 Q84 268 228 336 Q312 368 356 322 "
+                  "Q268 330 186 262 Q100 190 138 76 Z", fill="#f7d774")
+             + path("M138 96 Q122 232 224 300", stroke="#e8a34e", sw=8)
+             + rect(118, 48, 30, 44, "#8a5a3b", rx=11)
+             + _food_face(206, 244, gap=32))
+        return svg(s, bg)
+    if key == "persimmon":
+        s = (circle(200, 232, 104, "#f28c4b")
+             + poly([(140, 148), (200, 122), (260, 148), (232, 168),
+                     (168, 168)], "#58b368")
+             + rect(190, 96, 20, 34, "#6b4a35", rx=8)
+             + _food_face(200, 226))
+        return svg(s, bg)
+    if key == "chestnut":
+        s = (path("M200 84 Q292 150 292 238 Q292 326 200 326 "
+                  "Q108 326 108 238 Q108 150 200 84 Z", fill="#a9744f")
+             + path("M116 262 Q200 306 284 262 Q280 326 200 326 "
+                    "Q120 326 116 262 Z", fill="#e8c39e")
+             + _food_face(200, 208))
+        return svg(s, bg)
+    if key == "plum":
+        s = (circle(200, 228, 100, "#a8d97c")
+             + path("M200 132 Q186 228 200 322", stroke="#7fb069", sw=7)
+             + path("M200 128 Q204 96 228 82", sw=9)
+             + leaf(206, 104)
+             + _food_face(200, 222))
+        return svg(s, bg)
+    if key == "melon":
+        s = (circle(200, 224, 112, "#a8d97c")
+             + path("M200 112 Q206 84 232 72", stroke="#58b368", sw=11))
+        for d in ("M128 150 Q104 224 128 298", "M272 150 Q296 224 272 298",
+                  "M108 196 Q200 226 292 196", "M112 258 Q200 286 288 258"):
+            s += path(d, stroke="#eef7dc", sw=7)
+        return svg(s + _food_face(200, 220), bg)
+    if key == "lemon":
+        s = (ellipse(200, 224, 118, 88, "#f7d774", rotate=-18)
+             + circle(96, 262, 24, "#f7d774") + circle(304, 186, 24, "#f7d774")
+             + leaf(238, 118)
+             + _food_face(200, 218))
+        return svg(s, bg)
+    if key == "kiwi":
+        s = (circle(200, 216, 112, "#8a5a3b")
+             + circle(200, 216, 96, "#a8d97c", stroke=None)
+             + ellipse(200, 216, 40, 34, "#eef7dc", stroke=None))
+        for a in range(0, 360, 30):
+            s += (f'<g transform="rotate({a} 200 216)">'
+                  + ellipse(200, 156, 6, 11, INK, stroke=None) + "</g>")
+        return svg(s + _food_face(200, 216, gap=26), bg)
+    if key == "pineapple":
+        s = ""
+        for dx, rot in ((-44, -28), (0, 0), (44, 28)):
+            s += ellipse(200 + dx, 92, 24, 62, "#58b368", rotate=rot)
+        s += ellipse(200, 238, 92, 104, "#f2c14e")
+        for d in ("M140 168 L260 308", "M260 168 L140 308",
+                  "M116 224 L284 224", "M200 140 L200 336"):
+            s += path(d, stroke="#d99a26", sw=6)
+        return svg(s + _food_face(200, 234), bg)
+    if key == "tomato":
+        s = (circle(200, 234, 106, "#e64545")
+             + poly([(128, 156), (172, 176), (188, 132), (212, 172),
+                     (240, 132), (244, 178), (276, 158), (252, 196),
+                     (148, 196)], "#58b368")
+             + _food_face(200, 238))
+        return svg(s, bg)
+    if key == "carrot":
+        s = ""
+        for dx, rot in ((-36, -24), (0, 0), (36, 24)):
+            s += ellipse(200 + dx, 96, 20, 58, "#58b368", rotate=rot)
+        s += path("M142 156 Q200 132 258 156 Q246 262 200 344 "
+                  "Q154 262 142 156 Z", fill="#f28c4b")
+        s += path("M168 216 h44 M182 272 h36", stroke="#d97a36", sw=8)
+        return svg(s + _food_face(200, 196, gap=30), bg)
+    if key == "potato":
+        s = (ellipse(200, 224, 116, 92, "#e8c39e", rotate=-12)
+             + "".join(circle(x, y, 9, "#c99a68", stroke=None)
+                       for x, y in [(140, 186), (262, 176), (282, 258),
+                                    (128, 272)])
+             + _food_face(200, 220))
+        return svg(s, bg)
+    if key == "corn":
+        s = (path("M128 330 Q96 210 148 150 Q150 262 196 330 Z", fill="#7ed37e")
+             + path("M272 330 Q304 210 252 150 Q250 262 204 330 Z",
+                    fill="#58b368")
+             + rect(148, 76, 104, 252, "#f7d774", rx=48))
+        for x in (176, 200, 224):
+            s += line(x, 92, x, 312, stroke="#e8a34e", sw=6)
+        for y in (132, 176, 220, 264):
+            s += line(154, y, 246, y, stroke="#e8a34e", sw=6)
+        return svg(s + _food_face(200, 196, gap=28), bg)
+    if key == "cucumber":
+        s = (rect(64, 156, 240, 92, "#58b368", rx=46)
+             + circle(316, 202, 44, "#a8d97c")
+             + circle(316, 202, 27, "#eef7dc", stroke=None)
+             + path("M96 182 h176 M96 224 h176", stroke="#3f9151", sw=8)
+             + _food_face(176, 196, gap=32))
+        return svg(s, bg)
+    if key == "eggplant":
+        s = (path("M252 118 Q330 190 300 282 Q272 352 186 340 "
+                  "Q104 328 108 244 Q112 168 196 138 Q228 128 252 118 Z",
+                  fill="#7d5ba6")
+             + poly([(196, 146), (232, 96), (262, 138), (300, 116),
+                     (282, 168), (220, 176)], "#58b368")
+             + ellipse(168, 224, 26, 58, "#a98fd0", stroke=None, rotate=18)
+             + _food_face(212, 240))
+        return svg(s, bg)
+    if key == "pumpkin":
+        s = (ellipse(200, 238, 122, 96, "#58b368")
+             + ellipse(200, 238, 76, 96, "#6fbf73")
+             + ellipse(200, 238, 34, 96, "#7ed37e")
+             + rect(186, 104, 28, 44, "#3f9151", rx=10)
+             + _food_face(200, 232))
+        return svg(s, bg)
+    if key == "onion":
+        s = (path("M200 96 Q292 168 292 248 Q292 334 200 334 "
+                  "Q108 334 108 248 Q108 168 200 96 Z", fill="#f3e2c2")
+             + path("M200 110 Q150 200 152 326 M200 110 Q250 200 248 326",
+                    stroke="#d9b380", sw=7)
+             + path("M200 96 q-4 -30 -24 -44 M204 96 q10 -28 34 -38",
+                    stroke="#a8d97c", sw=10)
+             + _food_face(200, 238))
+        return svg(s, bg)
+    if key == "sweetpotato":
+        s = (ellipse(200, 224, 78, 122, "#a55eea", rotate=24)
+             + ellipse(172, 196, 30, 66, "#c39bd8", stroke=None, rotate=24)
+             + _food_face(200, 228, gap=32))
+        return svg(s, bg)
+    if key == "shiitake":
+        s = (path("M76 218 Q84 106 200 100 Q316 106 324 218 "
+                  "Q262 246 200 246 Q138 246 76 218 Z", fill="#a9744f")
+             + rect(168, 238, 64, 78, "#f3e2c2", rx=22)
+             + circle(150, 164, 15, "#e8c39e", stroke=None)
+             + circle(248, 150, 12, "#e8c39e", stroke=None)
+             + _food_face(200, 196, gap=38))
+        return svg(s, bg)
+    if key == "bellpepper":
+        s = (path("M128 162 Q104 300 160 330 Q200 348 240 330 "
+                  "Q296 300 272 162 Q236 138 200 152 Q164 138 128 162 Z",
+                  fill="#58b368")
+             + path("M164 160 Q152 252 168 324 M236 160 Q248 252 232 324",
+                    stroke="#3f9151", sw=7)
+             + rect(184, 96, 32, 52, "#3f9151", rx=12)
+             + _food_face(200, 238))
+        return svg(s, bg)
+    if key == "broccoli":
+        s = (path("M172 330 L186 238 L214 238 L228 330 Z", fill="#a8d97c"))
+        for x, y, r in [(128, 190, 56), (200, 142, 66), (272, 190, 56),
+                        (158, 228, 48), (242, 228, 48)]:
+            s += circle(x, y, r, "#3f9151")
+        return svg(s + _food_face(200, 282, gap=24), bg)
+    if key == "cabbage":
+        s = (circle(200, 222, 112, "#a8d97c")
+             + path("M112 190 Q150 140 214 132 Q160 176 158 250 "
+                    "Q156 316 206 334", stroke="#7fb069", sw=8)
+             + path("M288 190 Q250 140 190 132 Q244 180 244 252 "
+                    "Q244 316 198 334", stroke="#7fb069", sw=8)
+             + ellipse(200, 336, 34, 16, "#eef7dc")
+             + _food_face(200, 228))
+        return svg(s, bg)
+    if key == "rice":
+        s = (ellipse(200, 176, 104, 62, "#ffffff")
+             + circle(152, 150, 42, "#ffffff") + circle(248, 150, 42, "#ffffff")
+             + circle(200, 128, 48, "#ffffff")
+             + path("M92 196 A108 108 0 0 0 308 196 Z", fill="#4a6fa5")
+             + rect(156, 292, 88, 18, "#4a6fa5", rx=6)
+             + _food_face(200, 238, gap=36))
+        return svg(s, bg)
+    if key == "bread":
+        s = (path("M104 316 L104 196 Q104 104 200 104 Q296 104 296 196 "
+                  "L296 316 Z", fill="#f2c14e")
+             + path("M128 292 L128 202 Q128 128 200 128 Q272 128 272 202 "
+                    "L272 292 Z", fill="#fbeec2", stroke=None)
+             + _food_face(200, 222))
+        return svg(s, bg)
+    if key == "sushi":
+        s = _plate(330, rx=150)
+        for dx, top in ((-88, "#f28c4b"), (0, "#e64545"), (88, "#f2a7bb")):
+            s += ellipse(200 + dx, 258, 60, 58, "#ffffff")
+            s += path(f"M{200 + dx - 58} 240 Q{200 + dx} 178 {200 + dx + 58} 240 "
+                      f"Q{200 + dx} 270 {200 + dx - 58} 240 Z", fill=top)
+        s += _food_face(200, 266, gap=28)
+        return svg(s, bg)
+    if key == "salmon":
+        s = _plate(330, rx=148)
+        s += (path("M84 250 Q88 168 190 152 L292 168 Q330 190 322 252 "
+                   "Q314 308 220 312 L140 306 Q88 300 84 250 Z",
+                   fill="#f7a08a")
+              + path("M92 282 Q200 308 318 278 Q312 310 220 314 L140 308 "
+                     "Q96 304 92 282 Z", fill="#8d99ae")
+              + path("M126 196 Q210 230 296 202 M122 246 Q210 278 300 248",
+                     stroke="#ffffff", sw=12)
+              + _food_face(204, 228, gap=38))
+        return svg(s, bg)
+    if key == "egg":
+        s = (ellipse(200, 218, 96, 116, "#ffffff")
+             + circle(200, 248, 52, "#f59b23")
+             + _food_face(200, 248, gap=28))
+        return svg(s, bg)
+    if key == "misosoup":
+        s = (ellipse(200, 188, 126, 40, "#d9a066")
+             + rect(150, 178, 34, 30, "#ffffff", rx=6)
+             + rect(224, 184, 30, 26, "#ffffff", rx=6)
+             + circle(200, 186, 13, "#58b368", stroke=None)
+             + path("M74 188 A126 126 0 0 0 326 188 Z", fill="#8a3b3b")
+             + rect(150, 304, 100, 20, "#8a3b3b", rx=6)
+             + path("M164 140 q-14 -24 0 -44 M216 140 q-14 -24 0 -44",
+                    stroke="#b8c4ce", sw=9)
+             + _food_face(200, 244, gap=40))
+        return svg(s, bg)
+    if key == "tofu":
+        s = _plate(330)
+        s += (rect(112, 148, 176, 160, "#ffffff", rx=18)
+              + rect(112, 148, 176, 34, "#eef3f7", rx=16)
+              + circle(200, 132, 22, "#58b368")
+              + _food_face(200, 238))
+        return svg(s, bg)
+    if key == "curry":
+        s = _plate(332, rx=152)
+        s += (ellipse(200, 248, 140, 78, "#ffffff")
+              + path("M200 178 Q326 192 334 258 Q326 320 212 324 "
+                     "Q200 256 200 178 Z", fill="#c97b3d")
+              + circle(252, 238, 17, "#e8a34e") + circle(282, 278, 14, "#f28c4b")
+              + circle(232, 288, 13, "#a8d97c")
+              + _food_face(148, 252, gap=26))
+        return svg(s, bg)
+    if key == "ramen":
+        s = (ellipse(200, 190, 112, 38, "#f2c14e")
+             + path("M118 182 q20 -18 40 0 q20 18 40 0 q20 -18 40 0 "
+                    "q20 18 40 0", stroke="#fbeec2", sw=12)
+             + circle(138, 176, 26, "#ffffff")
+             + circle(138, 176, 13, "#f59b23", stroke=None)
+             + circle(268, 180, 24, "#ffffff")
+             + path("M268 164 a16 16 0 1 1 -12 26 a10 10 0 1 0 8 -16",
+                    stroke="#ef6aa5", sw=7)
+             + path("M88 190 A112 112 0 0 0 312 190 Z", fill="#e4572e")
+             + rect(152, 292, 96, 18, "#e4572e", rx=6)
+             + line(238, 160, 322, 76, sw=9) + line(262, 168, 338, 102, sw=9)
+             + _food_face(200, 242, gap=36))
+        return svg(s, bg)
+    if key == "pizza":
+        s = (poly([(96, 116), (304, 116), (200, 348)], "#f7d774")
+             + path("M96 116 Q200 84 304 116 L292 148 Q200 122 108 148 Z",
+                    fill="#e8a34e"))
+        for x, y in [(162, 176), (238, 176), (200, 244)]:
+            s += circle(x, y, 25, "#e64545")
+        for x, y in [(200, 150), (150, 226), (252, 226)]:
+            s += circle(x, y, 11, "#58b368", stroke=None)
+        return svg(s + _food_face(200, 208, gap=30), bg)
+    if key == "hamburg":
+        s = _plate(322)
+        s += (ellipse(200, 256, 116, 64, "#8a5a3b")
+              + path("M104 240 Q200 196 296 240 Q296 272 252 262 "
+                     "Q226 292 196 264 Q160 290 140 260 Q104 272 104 240 Z",
+                    fill="#6b4a35")
+              + circle(88, 286, 24, "#f28c4b") + circle(314, 286, 24, "#a8d97c")
+              + _food_face(200, 258, gap=38))
+        return svg(s, bg)
+    if key == "sandwich":
+        # 三角のサンドイッチを 2 つ。断面に具の層が見える
+        s = _plate(338, rx=152)
+        for dx in (-76, 76):
+            cx = 200 + dx
+            s += poly([(cx - 74, 312), (cx + 74, 312), (cx, 168)], "#fbeec2")
+            s += path(f"M{cx - 52} 272 Q{cx} 252 {cx + 52} 272",
+                      stroke="#a8d97c", sw=14)
+            s += path(f"M{cx - 36} 238 Q{cx} 222 {cx + 36} 238",
+                      stroke="#f28ba8", sw=13)
+            s += path(f"M{cx - 74} 312 L{cx} 168 L{cx + 74} 312",
+                      stroke="#e8a34e", sw=12)
+        s += _food_face(200, 286, gap=30)
+        return svg(s, bg)
+    if key == "mochi":
+        s = _plate(326)
+        s += (ellipse(200, 256, 104, 72, "#ffffff")
+              + ellipse(200, 208, 78, 52, "#ffffff")
+              + circle(200, 158, 34, "#f28ba8")
+              + _food_face(200, 262, gap=38))
+        return svg(s, bg)
+    if key == "dango":
+        s = line(200, 356, 200, 84, stroke="#a9744f", sw=12)
+        for y, color in [(128, "#f28ba8"), (208, "#ffffff"), (288, "#a8d97c")]:
+            s += circle(200, y, 52, color)
+        return svg(s + _food_face(200, 208, gap=26), bg)
+    if key == "senbei":
+        s = (circle(200, 216, 112, "#e8a34e")
+             + "".join(circle(x, y, 8, "#c97b3d", stroke=None)
+                       for x, y in [(140, 158), (258, 146), (292, 232),
+                                    (128, 262), (200, 306)])
+             + path("M118 216 Q200 188 282 216", stroke="#c97b3d", sw=8)
+             + _food_face(200, 224))
+        return svg(s, bg)
+    if key == "tea":
+        s = (path("M118 168 L282 168 L262 326 Q200 344 138 326 Z",
+                  fill="#7fb3d5")
+             + ellipse(200, 168, 82, 24, "#a8d97c")
+             + path("M282 200 Q340 216 322 262 Q308 296 268 288", sw=14)
+             + path("M168 124 q-14 -24 0 -44 M222 124 q-14 -24 0 -44",
+                    stroke="#b8c4ce", sw=9)
+             + _food_face(200, 246, gap=34))
+        return svg(s, bg)
+    if key == "pudding":
+        s = _plate(330)
+        s += (path("M128 316 L148 176 Q200 152 252 176 L272 316 Z",
+                   fill="#f7d774")
+              + path("M148 176 Q200 152 252 176 Q246 214 218 202 "
+                     "Q200 228 178 204 Q152 216 148 176 Z", fill="#c97b3d")
+              + circle(200, 140, 24, "#e64545")
+              + _food_face(200, 262, gap=34))
+        return svg(s, bg)
+    if key == "icecream":
+        s = (poly([(138, 216), (262, 216), (200, 356)], "#e8c39e")
+             + path("M156 252 L232 322 M244 252 L176 330", stroke="#c99a68",
+                    sw=7)
+             + circle(200, 158, 78, "#f28ba8")
+             + circle(146, 196, 44, "#f28ba8") + circle(254, 196, 44, "#f28ba8")
+             + circle(200, 76, 22, "#e64545")
+             + _food_face(200, 162, gap=32))
+        return svg(s, bg)
+    if key == "milk":
+        s = (path("M156 118 L244 118 L256 336 Q200 352 144 336 Z",
+                  fill="#ffffff")
+             + rect(150, 78, 100, 44, "#4a90d9", rx=12)
+             + rect(152, 196, 96, 92, "#bfe0f7", rx=10)
+             + _food_face(200, 238, gap=26))
+        return svg(s, bg)
+    if key == "cheese":
+        # 横から見たくさび形。穴が見える
+        s = (poly([(76, 292), (324, 292), (324, 168)], "#f7d774")
+             + poly([(76, 292), (324, 168), (292, 140), (76, 252)], "#fbeec2"))
+        for x, y, r in [(168, 262, 22), (262, 262, 17), (282, 214, 14),
+                        (214, 232, 12)]:
+            s += circle(x, y, r, "#e8a34e", stroke=None)
+        return svg(s + _food_face(220, 252, gap=30), bg)
+    if key == "yogurt":
+        s = (path("M124 164 L276 164 L258 330 Q200 346 142 330 Z",
+                  fill="#ffffff")
+             + ellipse(200, 164, 76, 24, "#f28ba8")
+             + rect(132, 216, 136, 72, "#bfe0f7", rx=12)
+             + circle(200, 132, 26, "#e64545") + leaf(206, 112)
+             + _food_face(200, 252, gap=32))
+        return svg(s, bg)
+    if key == "cake":
+        s = _plate(334)
+        s += (rect(104, 216, 192, 104, "#ffffff", rx=14)
+              + rect(104, 262, 192, 26, "#f28ba8", rx=10)
+              + path("M104 230 Q136 258 168 230 Q200 258 232 230 "
+                     "Q264 258 296 230 L296 216 L104 216 Z", fill="#ffffff")
+              + circle(146, 192, 28, "#e64545") + circle(200, 178, 30, "#e64545")
+              + circle(254, 192, 28, "#e64545")
+              + _food_face(200, 286, gap=36))
+        return svg(s, bg)
+    if key == "cookie":
+        s = (circle(200, 218, 112, "#e8c39e")
+             + "".join(circle(x, y, 15, "#6b4a35", stroke=None)
+                       for x, y in [(142, 164), (252, 150), (288, 240),
+                                    (128, 262), (212, 300)])
+             + _food_face(200, 222))
+        return svg(s, bg)
+    if key == "donut":
+        s = (circle(200, 218, 114, "#e8c39e")
+             + path("M96 196 Q120 116 200 110 Q292 116 304 204 "
+                    "Q272 188 248 216 Q224 188 196 218 Q164 190 140 218 "
+                    "Q116 192 96 196 Z", fill="#f28ba8")
+             + circle(200, 218, 42, bg)
+             + "".join(circle(x, y, 7, c, stroke=None)
+                       for x, y, c in [(146, 156, "#ffffff"), (238, 142, "#7fb3d5"),
+                                       (282, 190, "#f7d774"), (126, 196, "#a8d97c")])
+             + _food_face(200, 292, gap=30))
+        return svg(s, bg)
+    if key == "chocolate":
+        s = (rect(104, 96, 192, 232, "#8a5a3b", rx=18)
+             + rect(104, 252, 192, 76, "#e64545", rx=16)
+             + path("M104 252 L148 220 L192 252 L236 220 L296 252",
+                    stroke="#e64545", sw=14))
+        for x in (152, 200, 248):
+            s += line(x, 112, x, 238, stroke="#6b4a35", sw=8)
+        s += line(120, 160, 280, 160, stroke="#6b4a35", sw=8)
+        return svg(s + _food_face(200, 182, gap=34), bg)
+    if key == "juice":
+        s = (path("M132 140 L268 140 L254 336 Q200 350 146 336 Z",
+                  fill="#f59b23")
+             + ellipse(200, 140, 68, 20, "#f7c948")
+             + line(232, 132, 288, 52, stroke="#e64545", sw=16)
+             + circle(200, 248, 48, "#ffffff", stroke=None)
+             + _food_face(200, 244, gap=26))
+        return svg(s, bg)
+    raise ValueError(f"知らない食べ物: {key}")
+
+
 # ------------------------------------------------------- 表紙
 
 def _inner(svg_text: str) -> str:
@@ -1237,6 +1743,16 @@ def cover_svg(kind: str) -> str:
             body += (f'<g transform="translate({dx} 88) scale(0.56)">'
                      + _inner(animal_svg(key, index)) + "</g>")
         bg = "#fdf0dc" if kind.endswith("hiragana") else "#e3f0fb"
+        return svg(body, bg)
+    if kind in ("foods_hiragana", "foods_katakana"):
+        # ひらがな版は りんご＋おにぎり、カタカナ版は ケーキ＋ばなな。
+        pair = (("apple", 0), ("onigiri", 30)) if kind.endswith("hiragana") \
+            else (("cake", 54), ("banana", 3))
+        body = ""
+        for (key, index), dx in zip(pair, (0, 176)):
+            body += (f'<g transform="translate({dx} 88) scale(0.56)">'
+                     + _inner(food_svg(key, index)) + "</g>")
+        bg = "#fdf0dc" if kind.endswith("hiragana") else "#fde8ef"
         return svg(body, bg)
     if kind == "body":
         return svg(_inner(body_svg("none")), "#fdf6e9")
@@ -1312,6 +1828,29 @@ def build_books():
             f"動物の名前を{label}で書く。かわいい絵つき",
             "cover.svg", words, images))
 
+    for kana in ("hiragana", "katakana"):
+        words, images = [], {}
+        for i, (key, hira, kata, reading, tag) in enumerate(FOODS):
+            text = hira if kana == "hiragana" else kata
+            if text is None:
+                continue
+            if text == "*":
+                text = to_katakana(hira)
+            image = f"{key}.svg"
+            images[image] = food_svg(key, i)
+            words.append(Word(text, reading, image, ["たべもの", tag]))
+        images["cover.svg"] = cover_svg(f"foods_{kana}")
+        label = "ひらがな" if kana == "hiragana" else "カタカナ"
+        desc = (f"食べ物の名前を{label}で書く。"
+                "くだもの・やさい・ごはん・おやつの絵つき")
+        if kana == "katakana":
+            desc += "。ケーキやカレーなど、長音符の要る語も入っている"
+        books.append(Book(
+            f"foods_{kana}.asodict",
+            f"たべもの（{label}）",
+            desc,
+            "cover.svg", words, images))
+
     words, images = [], {}
     for key, text, tag in BODY:
         image = f"{key}.svg"
@@ -1365,7 +1904,8 @@ def validate(book: Book):
         seen.add(word.text)
         if word.image not in book.images:
             raise ValueError(f"{book.file_name}: 絵が無い {word.image}")
-        if not set(word.reading) <= HIRAGANA:
+        # 読みはひらがな。長音符だけは読みにも出る（けーき）。
+        if not set(word.reading) <= HIRAGANA | {"ー"}:
             raise ValueError(f"{book.file_name}: 読みがひらがなでない {word.reading}")
     for name, data in book.images.items():
         size = len(data.encode())
