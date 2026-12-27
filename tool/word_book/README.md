@@ -243,3 +243,31 @@ reportlab が要る（`pip install reportlab`）。SVG の絵を描くには svg
 （無ければ SVG の絵だけが抜ける。PNG・JPEG・WebP はそのまま描ける）。
 既定では字を埋め込まない（Adobe-Japan1 の標準フォントを名前で指す）ので、
 日本語フォントの無いところで刷るときは `--font <ttf>` を渡す。
+
+### `illustrated_dictionaries.py` — 絵つきの内蔵単語帳を描く
+
+```
+python3 tool/word_book/illustrated_dictionaries.py
+  → assets/words/prefectures_hiragana.asodict   とどうふけん（ひらがな）47 語
+  → assets/words/animals_hiragana.asodict       どうぶつ（ひらがな）38 語
+  → assets/words/animals_katakana.asodict       どうぶつ（カタカナ）38 語
+  → assets/words/body_hiragana.asodict          からだのなまえ（ひらがな）24 語
+```
+
+集める道具と違って、絵をこのファイルの中で SVG として描く。
+既存のイラストは写していない。都道府県の特色は、表に書いた
+文字の説明（「りんご」「たこやき」など）から形を起こす。
+都道府県の輪郭だけは事実なので、Natural Earth（public domain）の
+境界を間引いたものを使う（`prefecture_shapes.py`。遠くの島は
+省いて本土・本島を大きく描く）。
+
+- 都道府県は都・府・県を除いた名前をひらがなで書く。
+  北海道の「道」は名前の一部なので「ほっかいどう」
+- どうぶつはひらがな版とカタカナ版で同じ絵を使う。
+  表紙だけは冊を見分けられるように変えてある
+- からだは同じ子の絵で、ことばの場所を赤く囲む。
+  せなか・おしりは後ろ姿、つまさき・かかとは横向きの足を添える
+
+`.asodict` の組み方は `lib/word/word_book_export.dart` と同じ
+（`words.yaml` ＋ `images/` の zip）で、zip までここで閉じる。
+絵を直したらこの道具を掛け直して、`.asodict` ごと差し替える。
