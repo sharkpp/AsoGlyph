@@ -3,7 +3,7 @@
 
     python3 tool/word_book/illustrated_dictionaries.py
 
-assets/words/ に 7 冊書く。
+assets/words/ に 8 冊書く。
 
     prefectures_hiragana.asodict   とどうふけん（ひらがな） 47 語
     animals_hiragana.asodict       どうぶつ（ひらがな）
@@ -12,6 +12,7 @@ assets/words/ に 7 冊書く。
     foods_hiragana.asodict         たべもの（ひらがな） 40 語
     foods_katakana.asodict         たべもの（カタカナ） 40 語
     countries_katakana.asodict     せかいのくに（カタカナ） 40 語
+    colors_shapes_hiragana.asodict いろとかたち（ひらがな） 24 語
 
 絵はぜんぶこのファイルの中で SVG として描く。既存のイラストは
 写していない。都道府県の特色は、下の表に書いた文字の説明
@@ -2006,6 +2007,152 @@ def country_svg(iso: str, region: str, specialty) -> str:
 
 # ------------------------------------------------------- 表紙
 
+# ------------------------------------------------- いろとかたち
+
+# いろ 12・かたち 9・もよう 3。いろは絵の具のしずく、かたちは
+# かたちそのもの、もようは布の見本に顔を付けた。
+COLORS_SHAPES = [
+    ("aka", "あか", "いろ", "#e64545"),
+    ("daidai", "だいだい", "いろ", "#f08c2e"),
+    ("kiiro", "きいろ", "いろ", "#f7c948"),
+    ("midori", "みどり", "いろ", "#58b368"),
+    ("mizuiro", "みずいろ", "いろ", "#6ec6e8"),
+    ("ao", "あお", "いろ", "#3e7cb1"),
+    ("murasaki", "むらさき", "いろ", "#9b7ed9"),
+    ("pinku", "ぴんく", "いろ", "#f6a5c0"),
+    ("chairo", "ちゃいろ", "いろ", "#a9744f"),
+    ("haiiro", "はいいろ", "いろ", "#9aa0a6"),
+    ("kuro", "くろ", "いろ", "#3a3a3a"),
+    ("shiro", "しろ", "いろ", "#ffffff"),
+    ("maru", "まる", "かたち", "circle"),
+    ("sankaku", "さんかく", "かたち", "triangle"),
+    ("shikaku", "しかく", "かたち", "square"),
+    ("nagashikaku", "ながしかく", "かたち", "rectangle"),
+    ("hishigata", "ひしがた", "かたち", "diamond"),
+    ("daen", "だえん", "かたち", "ellipse"),
+    ("rokkaku", "ろっかく", "かたち", "hexagon"),
+    ("hoshi", "ほし", "かたち", "star"),
+    ("hanbunmaru", "はんぶんまる", "かたち", "semicircle"),
+    ("shimashima", "しましま", "もよう", "stripes"),
+    ("mizutama", "みずたま", "もよう", "dots"),
+    ("chekku", "ちぇっく", "もよう", "check"),
+]
+
+SHAPE_FILL = ["#f6a5c0", "#f7c948", "#8fd0a8", "#6ec6e8",
+              "#c3aef0", "#f4a261", "#7fc8bc", "#ffd166", "#f2a7bb"]
+SHAPE_BG = ["#fdf0dc", "#e6f4e3", "#fde8ef", "#e3f0fb",
+            "#efe7fb", "#e0f2f1"]
+
+
+def _face(cx=200, cy=205, light=False):
+    eye = "#ffffff" if light else INK
+    mouth = path(f"M{cx - 24} {cy + 30} Q{cx} {cy + 52} {cx + 24} {cy + 30}",
+                 stroke=eye, sw=6)
+    return (circle(cx - 40, cy, 9, eye, stroke=None)
+            + circle(cx + 40, cy, 9, eye, stroke=None)
+            + cheeks(cx, cy + 34, gap=70) + mouth)
+
+
+def _paint_blob(color):
+    # 絵の具を落とした形。半径をうねらせて閉じた曲線にする。
+    import math
+    radii = [118, 96, 122, 100, 126, 98, 120, 104, 124, 100, 116, 98]
+    pts = []
+    for i, r in enumerate(radii):
+        a = math.radians(i * 30 - 90)
+        pts.append((200 + r * math.cos(a), 205 + r * math.sin(a)))
+    d = f"M{pts[0][0]:.0f} {pts[0][1]:.0f}"
+    for i in range(len(pts)):
+        x, y = pts[(i + 1) % len(pts)]
+        mx, my = (pts[i][0] + x) / 2, (pts[i][1] + y) / 2
+        d += f" Q{pts[i][0]:.0f} {pts[i][1]:.0f} {mx:.0f} {my:.0f}"
+    body = path(d + " Z", fill=color, sw=6)
+    # まわりに飛んだしずく
+    for cx, cy, r in [(64, 84, 13), (336, 96, 10), (74, 322, 10),
+                      (330, 318, 14), (200, 52, 9)]:
+        body += circle(cx, cy, r, color)
+    return body + _face(light=(color == "#3a3a3a"))
+
+
+def _shape(kind, fill):
+    import math
+    if kind == "circle":
+        body = circle(200, 205, 118, fill)
+    elif kind == "triangle":
+        body = poly([(200, 78), (322, 308), (78, 308)], fill)
+        return body + _face(cy=238)
+    elif kind == "square":
+        body = rect(88, 93, 224, 224, fill, rx=18)
+    elif kind == "rectangle":
+        body = rect(58, 128, 284, 154, fill, rx=18)
+    elif kind == "diamond":
+        body = poly([(200, 72), (312, 205), (200, 338), (88, 205)], fill)
+    elif kind == "ellipse":
+        body = ellipse(200, 205, 142, 96, fill)
+    elif kind == "hexagon":
+        pts = [(200 + 126 * math.cos(math.radians(60 * i - 90)),
+                205 + 126 * math.sin(math.radians(60 * i - 90)))
+               for i in range(6)]
+        body = poly([(round(x), round(y)) for x, y in pts], fill)
+    elif kind == "star":
+        pts = []
+        for i in range(10):
+            r = 132 if i % 2 == 0 else 58
+            a = math.radians(36 * i - 90)
+            pts.append((round(200 + r * math.cos(a)),
+                        round(205 + r * math.sin(a))))
+        body = poly(pts, fill)
+    elif kind == "semicircle":
+        body = path("M72 300 A128 128 0 0 1 328 300 Z", fill=fill, sw=6)
+        return body + _face(cy=232)
+    else:
+        raise ValueError(kind)
+    return body + _face()
+
+
+def _pattern(kind):
+    # 布の見本。切り抜きの中に模様を敷いて、顔は白い丸の上に置く。
+    clip = ('<clipPath id="swatch"><rect x="82" y="87" width="236" '
+            'height="236" rx="26"/></clipPath>')
+    if kind == "stripes":
+        inner = rect(82, 87, 236, 236, "#ffffff", stroke=None)
+        for i in range(4):
+            inner += rect(82, 87 + i * 62, 236, 31, "#e64545",
+                          rx=0, stroke=None)
+    elif kind == "dots":
+        inner = rect(82, 87, 236, 236, "#6ec6e8", stroke=None)
+        for row in range(4):
+            for col in range(4):
+                cx = 112 + col * 58 + (29 if row % 2 else 0)
+                inner += circle(cx, 117 + row * 58, 15, "#ffffff",
+                                stroke=None)
+    elif kind == "check":
+        inner = rect(82, 87, 236, 236, "#ffffff", stroke=None)
+        for row in range(4):
+            for col in range(4):
+                if (row + col) % 2 == 0:
+                    inner += rect(82 + col * 59, 87 + row * 59, 59, 59,
+                                  "#f6a5c0", rx=0, stroke=None)
+    else:
+        raise ValueError(kind)
+    body = clip + f'<g clip-path="url(#swatch)">{inner}</g>'
+    body += rect(82, 87, 236, 236, "none", rx=26)
+    body += circle(200, 205, 62, "#ffffff")
+    return body + _face()
+
+
+def color_shape_svg(key: str, index: int) -> str:
+    _key, _text, tag, value = next(
+        entry for entry in COLORS_SHAPES if entry[0] == key)
+    if tag == "いろ":
+        return svg(_paint_blob(value), "#fdf6e9")
+    if tag == "かたち":
+        shape_index = index - 12
+        return svg(_shape(value, SHAPE_FILL[shape_index]),
+                   SHAPE_BG[shape_index % len(SHAPE_BG)])
+    return svg(_pattern(value), "#fdf6e9")
+
+
 def _inner(svg_text: str) -> str:
     """svg() で包んだ絵から、背景の rect を除いた中身を取り出す。"""
     body = svg_text.split(">", 1)[1].rsplit("</svg>", 1)[0]
@@ -2064,6 +2211,19 @@ def cover_svg(kind: str) -> str:
         body += ('<g transform="translate(322 322) scale(0.95)">'
                  + _mini("pyramid") + "</g>")
         return svg(body, "#e3f0fb")
+    if kind == "colors_shapes":
+        body = ""
+        for r, color in [(168, "#e64545"), (138, "#f7c948"),
+                         (108, "#58b368"), (78, "#6ec6e8")]:
+            body += path(f"M{200 - r} 252 A{r} {r} 0 0 1 {200 + r} 252",
+                         stroke=color, sw=26)
+        body += ('<g transform="translate(-58 196) scale(0.52)">'
+                 + _inner(color_shape_svg("hoshi", 19)) + "</g>")
+        body += ('<g transform="translate(92 216) scale(0.52)">'
+                 + _inner(color_shape_svg("maru", 12)) + "</g>")
+        body += ('<g transform="translate(238 196) scale(0.52)">'
+                 + _inner(color_shape_svg("sankaku", 13)) + "</g>")
+        return svg(body, "#fdf6e9")
     if kind == "body":
         return svg(_inner(body_svg("none")), "#fdf6e9")
     raise ValueError(kind)
@@ -2171,6 +2331,19 @@ def build_books():
         "countries_katakana.asodict",
         "せかいのくに（カタカナ）",
         "世界の国の名前をカタカナで書く。国の形と、右下の丸に特色の絵つき",
+        "cover.svg", words, images))
+
+    words, images = [], {}
+    for i, (key, text, tag, _value) in enumerate(COLORS_SHAPES):
+        image = f"{key}.svg"
+        images[image] = color_shape_svg(key, i)
+        words.append(Word(text, text, image, ["いろとかたち", tag]))
+    images["cover.svg"] = cover_svg("colors_shapes")
+    books.append(Book(
+        "colors_shapes_hiragana.asodict",
+        "いろとかたち（ひらがな）",
+        "色と形と模様の名前をひらがなで書く。"
+        "いろは絵の具のしずく、かたちは形そのものの絵つき",
         "cover.svg", words, images))
 
     words, images = [], {}

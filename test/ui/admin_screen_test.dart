@@ -225,7 +225,7 @@ void main() {
 
   testWidgets('控えを書き出せなかったときは、そう言う', (tester) async {
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(find.text('控えを書き出す'), 200);
+    await scrollTo(tester, find.text('控えを書き出す'));
 
     // 共有シートはテストでは出せない（プラグインが無い）。そこで黙ると、
     // 押しても何も起きない画面になる。何が起きたかを必ず出す。
@@ -244,7 +244,7 @@ void main() {
       await recipes.create('いまの字');
     });
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(find.text('いまの字'), 200);
+    await scrollTo(tester, find.text('いまの字'));
 
     await tester.tap(find.byType(PopupMenuButton<void Function()>));
     await tester.pumpAndSettle();
@@ -296,7 +296,7 @@ void main() {
   testWidgets('単語帳の語をいくつずつひらくかを選べる', (tester) async {
     await pumpScreen(tester);
     final chip = find.widgetWithText(ChoiceChip, 'はじめから全部');
-    await tester.scrollUntilVisible(chip, 200);
+    await scrollTo(tester, chip);
 
     // 既定は 3 語。全部を最初から並べると、4 歳には選びきれない（SPEC 7.4）。
     expect(session.settings.wordUnlock, 3);
@@ -334,7 +334,7 @@ void main() {
 
   testWidgets('単語帳を、この人に出すかどうかで選べる', (tester) async {
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(find.text('カタカナのことば'), 200);
+    await scrollTo(tester, find.text('カタカナのことば'));
 
     await tester.runAsync(() async {
       await tester.tap(
@@ -369,7 +369,7 @@ void main() {
       of: find.byType(WordBookSection),
       matching: find.widgetWithText(CheckboxListTile, only.name),
     );
-    await tester.scrollUntilVisible(tile, 200);
+    await scrollTo(tester, tile);
     await tester.runAsync(() => tester.tap(tile));
     await tester.pump();
 
@@ -390,7 +390,7 @@ void main() {
       ),
     );
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(find.text('うちのことば'), 200);
+    await scrollTo(tester, find.text('うちのことば'));
 
     // 単語帳はいくつでも作れて人にも渡せる。名前だけでは見分けが付かない。
     expect(find.text('1 語 ・ おかあさん'), findsOneWidget);
@@ -417,7 +417,7 @@ void main() {
 
   testWidgets('語に出てこない字を数えて見せる', (tester) async {
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(find.text('ことばに出てこない字'), 200);
+    await scrollTo(tester, find.text('ことばに出てこない字'));
 
     // おまかせは語で出すので、ここに挙がった字はその導線では出てこない。
     final missing = charsMissingFromWords(session.current, session.books.all);
@@ -427,7 +427,7 @@ void main() {
 
   testWidgets('単語帳を作って、ことばを足せる', (tester) async {
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(find.text('単語帳を作る'), 200);
+    await scrollTo(tester, find.text('単語帳を作る'));
 
     await tester.tap(find.text('単語帳を作る'));
     await tester.pumpAndSettle();
@@ -596,7 +596,7 @@ void main() {
 
   testWidgets('ロックは 2 つ別々に掛けられる', (tester) async {
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(find.text('書く人の切り替えのロック'), 200);
+    await scrollTo(tester, find.text('書く人の切り替えのロック'));
 
     // 掛け先が違うので、パスコードも別にする（SPEC 7.5 / 7.6）。
     await tester.tap(find.text('書く人の切り替えのロック'));
