@@ -7,7 +7,7 @@
 //      イラストの無い単語帳（すうじのことば・でんしゃのなまえ）を
 //      無効にする。撮影はその状態から始める
 //   3. 台本どおりに画面を操作しながら CDP screencast で撮影し、
-//      ffmpeg で字幕を焼いて mp4 にする
+//      ffmpeg で字幕とナレーション（tool/intro_narration/）を付けて mp4 にする
 //
 // 使い方:
 //   node tool/make_intro_video.mjs [出力パス]
@@ -113,15 +113,17 @@ function serve(dir) {
 
 // 字幕。場面の開始時刻（marks）から作る。撮影環境の速さで
 // 操作に掛かる時間が変わるので、固定の時刻では字幕がずれる。
-const CAPTION_SCENES = [
-  ['start', 'scrollBooks', 'あそんでフォント', '書いた字が、そのままフォントになる'],
-  ['scrollBooks', 'openAnimals', '絵つきの単語帳がたくさん', 'どうぶつ・たべもの・はたらくくるま・いろとかたち…'],
-  ['openAnimals', 'openNeko', 'ことばを選んで', '絵を見ながら、字を書く'],
-  ['openNeko', 'doneNe', 'おてほんを見ながら書く', '書き順も出る'],
-  ['doneNe', 'doneKo', '1字ずつ書いていく', ''],
-  ['doneKo', 'backCollection', 'できたね！', '書けたことばには星が付く'],
-  ['backCollection', 'endScroll', '集めた字でフォントを作れる', 'おうちの人は単語帳や文字種も選べる'],
-  ['endScroll', 'end', 'あそんでフォント', 'sharkpp.github.io/AsoGlyph'],
+const SCENES = [
+  ['start', '01', 'あそんでフォント', '書いた字が、そのままフォントになる'],
+  ['scrollBooks', '02', '絵つきの単語帳がたくさん', 'どうぶつ・たべもの・はたらくくるま・いろとかたち…'],
+  ['openAnimals', '03', 'ことばを選んで', '絵と読み上げで、字が読めなくても分かる'],
+  ['writeNeko', '04', 'おてほんをなぞって書く', '書き順も出る'],
+  ['doneWord', '05', 'できたね！', '星が付いて、次のことばが開く'],
+  ['fontVersion', '06', '集めた字でフォントを作れる', '版として残して、書き出せる'],
+  ['adminSettings', '07', 'おうちの人向けの設定', '書く人・文字種・単語帳を選べる'],
+  ['adminAdjust', '08', '子供に合わせて調整', 'なぞり書きの下敷き・ことばの開き方'],
+  ['lock', '09', 'パスコードのロック', '設定画面と、書く人の切り替えに'],
+  ['ending', '10', 'あそんでフォント', 'sharkpp.github.io/AsoGlyph'],
 ];
 
 function assTime(sec) {
@@ -140,9 +142,10 @@ function writeAss(path, marks, speed) {
     '', '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
   ];
-  for (const [from, to, title, sub] of CAPTION_SCENES) {
+  for (let i = 0; i < SCENES.length; i++) {
+    const [from, , title, sub] = SCENES[i];
     const start = marks[from] / speed;
-    const end = marks[to] / speed;
+    const end = (i + 1 < SCENES.length ? marks[SCENES[i + 1][0]] : marks.end) / speed;
     lines.push(`Dialogue: 0,${assTime(start)},${assTime(end)},Title,,0,0,0,,${title}`);
     if (sub) lines.push(`Dialogue: 0,${assTime(start)},${assTime(end)},Sub,,0,0,0,,${sub}`);
   }
@@ -223,13 +226,13 @@ async function main() {
     let mouse = { x: W / 2, y: H / 2 };
     const moveTo = async (x, y, ms = 600) => {
       const from = { ...mouse };
-      const steps = Math.max(2, Math.round(ms / 40));
+      const steps = Math.max(2, Math.round(ms / 130));
       for (let i = 1; i <= steps; i++) {
         const t = i / steps;
         const e = t * t * (3 - 2 * t);
         mouse = { x: from.x + (x - from.x) * e, y: from.y + (y - from.y) * e };
         await page.mouse.move(mouse.x, mouse.y);
-        await sleep(40);
+        await sleep(30);
       }
     };
     const clickLabel = async (substr, ms = 600) => {
@@ -340,89 +343,156 @@ async function main() {
       if (wait > 0) await sleep(wait);
     };
 
-    // 台本。字幕の時刻（CAPTIONS）と合わせてある。
-    await at(4.4);
+    // 台本。時刻は動画での秒。撮影は RECORD_SCALE 倍の時間を掛け、
+    // 最後に早回しして台本の長さに戻す（操作が遅い環境でも
+    // ナレーションが場面に収まるように）。
+    const RECORD_SCALE = 2.2;
+    const atVideo = async (sec) => {
+      const wait = started + sec * RECORD_SCALE * 1000 - Date.now();
+      if (wait > 0) await sleep(wait);
+    };
+    const scrollToLabel = async (substr, dy = 900) => {
+      for (let i = 0; i < 24; i++) {
+        const found = await findLabel(substr);
+        if (found && found.y > 90 && found.y < H - 70) return found;
+        await scroll(found && found.y <= 90 ? -500 : dy, 420);
+      }
+      throw new Error(`送っても見つかりません: ${substr}`);
+    };
+
+    await atVideo(5);
     mark('scrollBooks');
-    await scroll(560, 1600);
-    await at(7.2);
-    await scroll(-560, 1200);
-    await at(8.8);
+    await scroll(620, 1800);
+    await atVideo(9);
+    await scroll(-620, 1400);
+    await atVideo(12);
     mark('openAnimals');
     await clickLabel('どうぶつ（ひらがな）', 800);
-    await at(13.6);
-    mark('openNeko');
+    await sleep(1200);
+    await moveTo(400, 300, 700);
+    await atVideo(17);
     await clickLabel('ねこ', 800);
-    await sleep(900);
+    await sleep(1000);
+    mark('writeNeko');
 
-    // 書く画面。キャンバスの位置は「できた！」ボタンから逆算する。
+    // 字は書き順データ（assets/kanjivg/strokes.json）の線そのものを
+    // なぞる。手で決めた点では字の形にならない。
+    const strokeData = JSON.parse(
+      readFileSync(join(root, 'assets', 'kanjivg', 'strokes.json'), 'utf8'));
     const done = await waitLabel('できた！');
     const side = H - 108;
     const canvas = { x: done.left - 96 - side, y: 84, side };
-    const pt = ([fx, fy]) => [canvas.x + fx * side, canvas.y + fy * side];
-    const stroke = async (points, ms) => {
-      // Catmull-Rom で滑らかにつなぐ。
-      const pts = [points[0], ...points, points[points.length - 1]];
-      const curve = [];
-      for (let i = 1; i < pts.length - 2; i++) {
-        for (let j = 0; j < 8; j++) {
-          const t = j / 8, t2 = t * t, t3 = t2 * t;
-          curve.push([0, 1].map((axis) => 0.5 * (
-            2 * pts[i][axis]
-            + (-pts[i - 1][axis] + pts[i + 1][axis]) * t
-            + (2 * pts[i - 1][axis] - 5 * pts[i][axis] + 4 * pts[i + 1][axis] - pts[i + 2][axis]) * t2
-            + (-pts[i - 1][axis] + 3 * pts[i][axis] - 3 * pts[i + 1][axis] + pts[i + 2][axis]) * t3
-          )));
+    const samplePath = (d) => {
+      const nums = d.match(/-?\d+\.?\d*/g).map(Number);
+      const points = [[nums[0], nums[1]]];
+      let [x, y] = points[0];
+      for (let i = 2; i + 5 < nums.length + 1 && i + 5 <= nums.length; i += 6) {
+        const [x1, y1, x2, y2, x3, y3] = nums.slice(i, i + 6)
+          .map((v, j) => v + (j % 2 === 0 ? x : y));
+        for (let j = 1; j <= 8; j++) {
+          const t = j / 8, u = 1 - t;
+          points.push([
+            u ** 3 * x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3,
+            u ** 3 * y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3,
+          ]);
         }
+        [x, y] = [x3, y3];
       }
-      curve.push(points[points.length - 1]);
-      const [sx, sy] = pt(curve[0]);
-      await moveTo(sx, sy, 500);
-      await page.mouse.down();
-      const stepMs = ms / curve.length;
-      for (const p of curve.slice(1)) {
-        const [x, y] = pt(p);
-        mouse = { x, y };
-        await page.mouse.move(x, y);
-        await sleep(stepMs);
+      return points.map(([px, py]) => [
+        canvas.x + px / 109 * side, canvas.y + py / 109 * side]);
+    };
+    const writeChar = async (char, msPerStroke) => {
+      for (const d of strokeData[char]) {
+        const points = samplePath(d);
+        await moveTo(points[0][0], points[0][1], 450);
+        await page.mouse.down();
+        const stepMs = msPerStroke / points.length;
+        for (const [x, y] of points.slice(1)) {
+          mouse = { x, y };
+          await page.mouse.move(x, y);
+          await sleep(stepMs);
+        }
+        await page.mouse.up();
+        await sleep(500);
       }
-      await page.mouse.up();
-      await sleep(450);
     };
 
-    await at(15.2);
-    await stroke([[0.36, 0.12], [0.36, 0.82]], 1100); // ね 1画目
-    await stroke(
-      [[0.16, 0.34], [0.52, 0.30], [0.24, 0.66], [0.62, 0.38],
-       [0.74, 0.62], [0.56, 0.78], [0.48, 0.64], [0.72, 0.80]], 2600); // ね 2画目
-    await at(20.2);
-    mark('doneNe');
+    await writeChar('ね', 2600);
     await clickLabel('できた！', 700);
-    await sleep(900);
-    await at(21.8);
-    await stroke([[0.24, 0.30], [0.74, 0.30]], 1000); // こ 1画目
-    await stroke([[0.22, 0.68], [0.48, 0.68], [0.78, 0.54]], 1300); // こ 2画目
-    await at(25.6);
-    mark('doneKo');
+    await sleep(1000);
+    await writeChar('こ', 2000);
+    mark('doneWord');
     await clickLabel('できた！', 700);
-    await at(29.6);
+    await sleep(1600);
     await clickLabel('おわり', 700);
-    await at(31.6);
-    mark('backCollection');
+    await sleep(1200);
     await clickLabel('もどる', 700);
-    await sleep(900);
     try {
       await waitLabel('おまかせ', 12000);
     } catch {
       await clickLabel('もどる', 700);
       await waitLabel('おまかせ', 15000);
     }
-    await scroll(560, 1300);
-    await at(34.6);
-    await scroll(-560, 1100);
-    await at(36.6);
-    mark('endScroll');
-    await moveTo(W / 2, H - 120, 800);
-    await at(41.2);
+
+    // 設定画面。まずフォントの版を作って見せる。
+    await clickLabel('おうちの人へ', 700);
+    await waitLabel('書く人');
+    await scrollToLabel('フォントの版');
+    await clickLabel('作る', 700);
+    await sleep(1200);
+    await page.keyboard.press('Enter');
+    await sleep(1800);
+    mark('fontVersion');
+    await page.screenshot({ path: join(tmp, 'recipe.png') });
+    await sleep(8600);
+    await clickLabel('戻る', 700);
+    await sleep(1000);
+
+    // 設定の先頭から、書く人・文字種・単語帳を見せる。
+    await scroll(-10000, 700);
+    await sleep(900);
+    mark('adminSettings');
+    await scroll(760, 1600);
+    await sleep(900);
+    await scroll(900, 1600);
+    await sleep(9200);
+
+    mark('adminAdjust');
+    await scroll(-10000, 700);
+    await scrollToLabel('ことばのひらきかた');
+    await sleep(4200);
+    await scroll(520, 1400);
+    await sleep(1600);
+
+    // ロックを掛けて、入り直すところまで見せる。
+    await scrollToLabel('この画面のロック');
+    mark('lock');
+    await clickLabel('この画面のロック', 700);
+    await sleep(1200);
+    await page.keyboard.type('1234', { delay: 260 });
+    await sleep(500);
+    await clickLabel('決める', 700);
+    await sleep(1000);
+    await clickLabel('戻る', 700);
+    await sleep(1000);
+    await clickLabel('おうちの人へ', 700);
+    await sleep(1500);
+    await page.screenshot({ path: join(tmp, 'gate.png') });
+    await page.keyboard.type('1234', { delay: 260 });
+    await sleep(500);
+    await clickLabel('あける', 700);
+    await sleep(1400);
+    await clickLabel('戻る', 700);
+    try {
+      await waitLabel('おまかせ', 12000);
+    } catch {
+      await waitLabel('おまかせ', 15000);
+    }
+
+    mark('ending');
+    await scroll(-10000, 700);
+    await moveTo(W / 2, H - 130, 800);
+    await atVideo(75);
     mark('end');
 
     await client.send('Page.stopScreencast');
@@ -437,26 +507,39 @@ async function main() {
     for (let i = 0; i < frames.length; i++) {
       const duration = i + 1 < frames.length
         ? Math.max(0.01, frames[i + 1].time - frames[i].time)
-        : 1 / FPS;
+        // 最後の場面は画面が止まるのでフレームが来ない。台本の終わりまで伸ばす。
+        : Math.max(1 / FPS, marks.end - (frames[i].time - t0));
       list.push(`file '${frames[i].path}'`, `duration ${duration.toFixed(4)}`);
     }
     list.push(`file '${frames[frames.length - 1].path}'`);
     const listPath = join(tmp, 'frames.txt');
     writeFileSync(listPath, list.join('\n') + '\n');
     const assPath = join(tmp, 'captions.ass');
-    const duration = frames[frames.length - 1].time - t0 + 1 / FPS;
+    const duration = Math.max(frames[frames.length - 1].time - t0, marks.end);
 
     // 撮影環境が遅いと操作が台本より長く掛かる。台本の長さに合わせて
     // 早回しし、字幕の時刻と合わせる。
-    const speed = Math.max(1, duration / 41.2);
+    const speed = Math.max(1, duration / 88);
     writeAss(assPath, marks, speed);
     console.log(`撮影 ${duration.toFixed(1)}秒を ${speed.toFixed(2)}倍速で台本に合わせる`);
+    // ナレーションは場面の開始に合わせて置く。
+    const narration = SCENES.map(([from, file]) => ({
+      path: join(root, 'tool', 'intro_narration', `${file}.mp3`),
+      at: marks[from] / speed,
+    })).filter(({ path }) => existsSync(path));
+    const inputs = ['-y', '-f', 'concat', '-safe', '0', '-i', listPath];
+    for (const { path } of narration) inputs.push('-i', path);
+    const delays = narration.map(({ at }, i) =>
+      `[${i + 1}:a]adelay=${Math.round(at * 1000)}:all=1[a${i}]`).join(';');
+    const mix = narration.length
+      ? `${delays};${narration.map((_, i) => `[a${i}]`).join('')}amix=inputs=${narration.length}:normalize=0[aout]`
+      : null;
     execFileSync('ffmpeg', [
-      '-y', '-f', 'concat', '-safe', '0', '-i', listPath,
-      '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000',
+      ...inputs,
+      ...(mix ? ['-filter_complex', mix, '-map', '0:v', '-map', '[aout]'] : []),
       '-vf', `setpts=PTS/${speed.toFixed(4)},fps=${FPS},scale=${W}:${H},subtitles=${assPath}`,
       '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '19', '-preset', 'medium',
-      '-c:a', 'aac', '-b:a', '96k', '-shortest',
+      '-c:a', 'aac', '-b:a', '128k', '-shortest',
       '-movflags', '+faststart', out,
     ], { stdio: 'inherit' });
     console.log(`できた: ${out} (${(duration / speed).toFixed(1)}秒)`);
