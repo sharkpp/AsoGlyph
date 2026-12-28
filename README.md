@@ -4,6 +4,10 @@
 
 - 何を作っているかは [SPEC.md](SPEC.md) に書いてあります。
 - web 版: <https://sharkpp.github.io/AsoGlyph/>
+- 紹介動画: [media/asoglyph-intro.mp4](media/asoglyph-intro.mp4)
+  （本物の画面をスクリプトで操作して撮影したもの。再生成は
+  `node tool/make_intro_video.mjs`。撮影前に、イラストの無い単語帳を
+  設定で無効にした状態にする）
 
 ## web 版
 

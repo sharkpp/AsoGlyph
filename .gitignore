@@ -54,3 +54,4 @@ assets/words/_*
 # ほどいたままの words.yaml と images/ はリポジトリに入れない。
 assets/words/words.yaml
 assets/words/images/
+.intro-video-tmp/
