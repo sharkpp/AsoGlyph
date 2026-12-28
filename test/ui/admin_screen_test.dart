@@ -63,14 +63,31 @@ void main() {
     );
   }
 
+  /// 節まで送って、画面の中に入れる。
+  ///
+  /// 内蔵の単語帳が増えると下の節が画面の外へ出る。scrollUntilVisible は
+  /// 組み立てられた時点で止まるので、そのままでは押せない位置に残る。
+  /// 単語帳の数で結果が変わらないよう、押す前に必ず中へ入れる。
+  Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+    await tester.scrollUntilVisible(
+      finder,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('版がまだ無いことを伝える', (tester) async {
     await pumpScreen(tester);
+    await scrollTo(tester, find.textContaining('まだ版がありません'));
 
     expect(find.textContaining('まだ版がありません'), findsOneWidget);
   });
 
   testWidgets('版を作ると一覧に出て、編集画面へ入る', (tester) async {
     await pumpScreen(tester);
+    await scrollTo(tester, find.text('作る'));
 
     await tester.tap(find.text('作る'));
     await tester.pumpAndSettle();
@@ -92,6 +109,10 @@ void main() {
       await recipes.create('ぜんぶ');
     });
     await pumpScreen(tester);
+    await scrollTo(
+      tester,
+      find.textContaining('2 / ${totalOf(recipes.all.single)} 字'),
+    );
 
     expect(
       find.textContaining('2 / ${totalOf(recipes.all.single)} 字'),
@@ -103,17 +124,22 @@ void main() {
     final recipe = await tester.runAsync(() => recipes.create('あの頃'));
     await tester.runAsync(
       () => recipes.save(
-        recipe!.copyWith(
-          charSets: {CharSet.hiragana},
-          base: AtPolicy(spring),
-        ),
+        recipe!.copyWith(charSets: {CharSet.hiragana}, base: AtPolicy(spring)),
       ),
     );
     await pumpScreen(tester);
+    await scrollTo(
+      tester,
+      find.text(
+        '0 / ${CharSet.hiragana.chars.length} 字 ・ ひらがな ・ 2026年4月1日 までの字',
+      ),
+    );
 
     // 一覧の 1 行で、出す文字種といつの字かが分かる。
     expect(
-      find.text('0 / ${CharSet.hiragana.chars.length} 字 ・ ひらがな ・ 2026年4月1日 までの字'),
+      find.text(
+        '0 / ${CharSet.hiragana.chars.length} 字 ・ ひらがな ・ 2026年4月1日 までの字',
+      ),
       findsOneWidget,
     );
   });
@@ -124,6 +150,7 @@ void main() {
       await recipes.create('消す版');
     });
     await pumpScreen(tester);
+    await scrollTo(tester, find.byType(PopupMenuButton<void Function()>));
 
     await tester.tap(find.byType(PopupMenuButton<void Function()>));
     await tester.pumpAndSettle();
@@ -372,11 +399,7 @@ void main() {
 
   testWidgets('URL から取り込める。読めない URL はそう言って断る', (tester) async {
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(
-      find.text('URL から取り込む'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await scrollTo(tester, find.text('URL から取り込む'));
 
     await tester.tap(find.text('URL から取り込む'));
     await tester.pumpAndSettle();
@@ -444,11 +467,7 @@ void main() {
     await pumpScreen(tester);
     // 消す行そのものを出す。新しい順に並ぶので「ねこ」は「いぬ」のうしろ。
     // 記録の一覧は中で送れる（高さを止めてある）ので、送るのは外側と言う。
-    await tester.scrollUntilVisible(
-      find.widgetWithText(ListTile, 'ねこ'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await scrollTo(tester, find.widgetWithText(ListTile, 'ねこ'));
 
     await tester.runAsync(
       () => tester.tap(
@@ -471,11 +490,7 @@ void main() {
       () => session.attempts.finish(word: 'ねこ', sampleIds: ['a']),
     );
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(
-      find.text('ぜんぶ消す'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await scrollTo(tester, find.text('ぜんぶ消す'));
 
     await tester.tap(find.text('ぜんぶ消す'));
     await tester.pumpAndSettle();
@@ -491,8 +506,7 @@ void main() {
     await waitFor(tester, () => session.attempts.all.isEmpty);
 
     expect(session.attempts.all, isEmpty);
-    expect(find.textContaining('まだ、ことばを最後まで書いた記録はありません'),
-        findsOneWidget);
+    expect(find.textContaining('まだ、ことばを最後まで書いた記録はありません'), findsOneWidget);
   });
 
   testWidgets('書いたことばの記録を残したまま、星だけ下ろせる', (tester) async {
@@ -501,11 +515,7 @@ void main() {
       await session.attempts.finish(word: 'いぬ', sampleIds: ['b']);
     });
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(
-      find.widgetWithText(ListTile, 'ねこ'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await scrollTo(tester, find.widgetWithText(ListTile, 'ねこ'));
 
     await tester.runAsync(
       () => tester.tap(
@@ -541,11 +551,7 @@ void main() {
       await session.attempts.finish(word: 'いぬ', sampleIds: ['b']);
     });
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(
-      find.text('星をぜんぶ下ろす'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await scrollTo(tester, find.text('星をぜんぶ下ろす'));
 
     await tester.tap(find.text('星をぜんぶ下ろす'));
     await tester.pumpAndSettle();
@@ -571,11 +577,7 @@ void main() {
       }
     });
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(
-      find.text('ぜんぶ消す'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await scrollTo(tester, find.text('ぜんぶ消す'));
 
     // 記録の一覧が、おうちの人の画面とは別に送れる。
     final inner = find.descendant(
