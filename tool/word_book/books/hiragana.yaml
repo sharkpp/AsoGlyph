@@ -1,3 +1,5 @@
+# 語の一覧はここが正。絵は ../illustrated_dictionaries.py が
+# 付けて assets/words/ の .asodict にする。語を足したら絵も足す。
 # 同梱の単語帳。ひらがなだけで書ける語を集めてある。
 #
 # 語の選びかた:

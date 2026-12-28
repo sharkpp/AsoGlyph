@@ -43,6 +43,25 @@ class WordBookStore extends ChangeNotifier {
 
   static final _books = stringMapStoreFactory.store('wordBooks');
 
+  /// 資産の名前が変わった内蔵の辞書。旧い名前 -> 新しい名前。
+  ///
+  /// 絵を付けるために `.yaml` から `.asodict` へ替えた冊がある。
+  /// 名前だけで見ると「無くなった辞書」と「新しい辞書」になり、
+  /// id が変わって割り振り（[User.wordBooks]）が外れる。
+  /// 同じ冊として引き継ぐ。
+  static const _renamedAssets = {
+    'assets/words/hiragana.yaml': 'assets/words/hiragana.asodict',
+    'assets/words/katakana.yaml': 'assets/words/katakana.asodict',
+    'assets/words/work_vehicles_hiragana.yaml':
+        'assets/words/work_vehicles_hiragana.asodict',
+    'assets/words/work_vehicles_katakana.yaml':
+        'assets/words/work_vehicles_katakana.asodict',
+  };
+
+  /// 旧い名前で入っている辞書を、新しい名前のものとして見る。
+  static String _currentAsset(String source) =>
+      _renamedAssets[source] ?? source;
+
   /// 語に添える絵（SPEC 7.4）。運筆と同じく、実体は別ストアに置く。
   /// 一覧を出すのに要るのは語だけで、全部の絵をメモリに載せる理由がない。
   static final _images = StoreRef<String, Blob>('wordImages');
@@ -65,7 +84,6 @@ class WordBookStore extends ChangeNotifier {
 
   WordBook? operator [](String id) =>
       _all.where((book) => book.id == id).firstOrNull;
-
 
   Future<void> load() async {
     // 控えから戻したときは、同じ id で中身が入れ替わっていることがある。
@@ -115,14 +133,15 @@ class WordBookStore extends ChangeNotifier {
     // アプリから外した辞書は片づける。動作確認用の辞書を手元から外したとき、
     // その端末に残り続けないようにする。
     for (final book in [..._all]) {
-      if (book.source != null && !assets.contains(book.source)) {
+      if (book.source != null &&
+          !assets.contains(_currentAsset(book.source!))) {
         await _delete(book.id);
       }
     }
 
     final byAsset = <String, WordBook>{};
     for (final book in [..._all]) {
-      final source = book.source;
+      final source = book.source == null ? null : _currentAsset(book.source!);
       if (source == null) continue;
       final kept = byAsset[source];
       if (kept == null) {
@@ -131,7 +150,8 @@ class WordBookStore extends ChangeNotifier {
       }
       // 割り振られている側を残す。どちらでもなければ先に入ったほうを残す
       // （_all は入れた順に並ぶ）。
-      final replace = preferred.contains(book.id) && !preferred.contains(kept.id);
+      final replace =
+          preferred.contains(book.id) && !preferred.contains(kept.id);
       byAsset[source] = replace ? book : kept;
       await _delete(replace ? kept.id : book.id);
     }
@@ -207,7 +227,10 @@ class WordBookStore extends ChangeNotifier {
       parseWordBookBundle(bytes, name: asset).book;
 
   /// 単語帳ファイルの中の絵を端末へ入れる。返るのは 中の名前 -> 端末の id。
-  Future<Map<String, String>> _storeImages(Uint8List bytes, String asset) async {
+  Future<Map<String, String>> _storeImages(
+    Uint8List bytes,
+    String asset,
+  ) async {
     final bundle = parseWordBookBundle(bytes, name: asset);
     final ids = <String, String>{};
     for (final entry in bundle.images.entries) {
@@ -275,10 +298,7 @@ class WordBookStore extends ChangeNotifier {
   ///
   /// 絵を先に端末へ入れてから、語の指す先を端末の中の id に付け替える。
   /// 入れ物の中の名前をそのまま持っていても、次に開いたときには読めない。
-  Future<WordBook> importBundle(
-    Uint8List bytes, {
-    required String name,
-  }) async {
+  Future<WordBook> importBundle(Uint8List bytes, {required String name}) async {
     final bundle = parseWordBookBundle(bytes, name: name);
     final ids = <String, String>{};
     for (final entry in bundle.images.entries) {
@@ -399,7 +419,8 @@ class WordBookStore extends ChangeNotifier {
     cover: record['cover'] as String?,
     source: record['source'] as String?,
     words: [
-      for (final word in (record['words']! as List).cast<Map<String, Object?>>())
+      for (final word
+          in (record['words']! as List).cast<Map<String, Object?>>())
         Word(
           text: word['text']! as String,
           reading: word['reading']! as String,

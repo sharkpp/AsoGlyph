@@ -153,7 +153,12 @@ void main() {
 
       final copy = await books.copy(book, name: 'うちのひらがな');
       await books.save(
-        copy.copyWith(words: [...copy.words, const Word(text: 'ぱぱ', reading: 'ぱぱ')]),
+        copy.copyWith(
+          words: [
+            ...copy.words,
+            const Word(text: 'ぱぱ', reading: 'ぱぱ'),
+          ],
+        ),
       );
 
       // 語を 1 つ足したいだけの親が、まるごと作り直すことにならないように。
@@ -186,9 +191,7 @@ void main() {
 
     test('内蔵の辞書は、資産に書いた作った人と概要を持つ', () async {
       final books = await openMemoryWordBooks();
-      final book = books.all.firstWhere(
-        (entry) => entry.name == 'ひらがなのことば',
-      );
+      final book = books.all.firstWhere((entry) => entry.name == 'ひらがなのことば');
 
       expect(book.author, isNotEmpty);
       expect(book.description, isNotEmpty);
@@ -232,9 +235,11 @@ void main() {
     test('辞書を直したら、開き直したときに入れ替わる', () async {
       final db = await openMemoryDatabase();
       final assets = FakeBundledAssets({
-        'assets/words/a.yaml': 'name: どうぶつ\n'
+        'assets/words/a.yaml':
+            'name: どうぶつ\n'
             'words:\n  - {text: ねこ, reading: ねこ}\n',
-        'assets/words/b.yaml': 'name: たべもの\n'
+        'assets/words/b.yaml':
+            'name: たべもの\n'
             'words:\n  - {text: ぱん, reading: ぱん}\n',
       });
       final books = await WordBookStore.open(db, assets: assets);
@@ -263,7 +268,8 @@ void main() {
     test('辞書を直しても、内蔵のままでいる', () async {
       final db = await openMemoryDatabase();
       final assets = FakeBundledAssets({
-        'assets/words/a.yaml': 'name: どうぶつ\n'
+        'assets/words/a.yaml':
+            'name: どうぶつ\n'
             'words:\n  - {text: ねこ, reading: ねこ}\n',
       });
       final books = await WordBookStore.open(db, assets: assets);
@@ -283,6 +289,37 @@ void main() {
       expect(reopened.all.length, 1);
       expect(reopened.all.single.isBundled, isTrue);
       expect(reopened.all.single.id, before.id);
+    });
+
+    test('資産の名前が変わっても、同じ辞書として引き継ぐ', () async {
+      // 絵を付けるために .yaml から .asodict へ替えた冊がある。
+      // 名前だけで見ると id が変わり、割り振りが外れて子供の画面から消える。
+      final db = await openMemoryDatabase();
+      final assets = FakeBundledAssets({
+        'assets/words/hiragana.yaml':
+            'name: ひらがなのことば\n'
+            'words:\n  - {text: ねこ, reading: ねこ}\n',
+      });
+      final books = await WordBookStore.open(db, assets: assets);
+      final before = books.all.single;
+
+      final bundle = await encodeWordBookBundle(
+        const WordBook(
+          id: 'b',
+          name: 'ひらがなのことば',
+          words: [Word(text: 'ねこ', reading: 'ねこ', image: 'cat.png')],
+        ),
+        (id) async => Uint8List.fromList([1, 2, 3]),
+      );
+      assets.files
+        ..remove('assets/words/hiragana.yaml')
+        ..['assets/words/hiragana.asodict'] = bundle;
+
+      final reopened = await WordBookStore.open(db, assets: assets);
+      expect(reopened.all.length, 1);
+      expect(reopened.all.single.id, before.id);
+      expect(reopened.all.single.source, 'assets/words/hiragana.asodict');
+      expect(reopened.all.single.words.single.image, isNotNull);
     });
 
     test('変えていない辞書は、開き直しても入れ直さない', () async {
@@ -621,10 +658,7 @@ void main() {
       expect(session.attempts.isMarked('いぬ'), isTrue, reason: 'ほかの語は動かない');
       // 記録も書いた字も 1 つも減らない。
       expect(session.attempts.countOf('ねこ'), 1);
-      expect(session.attempts.byWord.map((entry) => entry.word), {
-        'ねこ',
-        'いぬ',
-      });
+      expect(session.attempts.byWord.map((entry) => entry.word), {'ねこ', 'いぬ'});
       expect(session.samples.collectedChars(includeTraced: false), {'ね'});
     });
 
@@ -678,10 +712,7 @@ void main() {
       final session = await openMemorySession();
       await session.attempts.finish(word: 'ねこ', sampleIds: ['a']);
 
-      final sister = await session.addUser(
-        name: 'いもうと',
-        avatar: Avatar.rabbit,
-      );
+      final sister = await session.addUser(name: 'いもうと', avatar: Avatar.rabbit);
       expect(session.attempts.countOf('ねこ'), 0, reason: 'よその履歴は見えない');
 
       await session.attempts.finish(word: 'いぬ', sampleIds: ['b']);

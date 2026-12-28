@@ -1,3 +1,5 @@
+# 語の一覧はここが正。絵は ../illustrated_dictionaries.py が
+# 付けて assets/words/ の .asodict にする。語を足したら絵も足す。
 # カタカナだけで書ける語。長音符「ー」を含む語も入れてある。
 version: 1
 name: カタカナのことば

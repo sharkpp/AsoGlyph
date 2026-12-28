@@ -1,3 +1,5 @@
+# 語の一覧はここが正。絵は ../illustrated_dictionaries.py が
+# 付けて assets/words/ の .asodict にする。語を足したら絵も足す。
 # はたらくくるまの名を、カタカナで書けるかたちにして集めてある。
 # ひらがな版（work_vehicles_hiragana.yaml）と同じ 36 台を、カタカナで書く。
 #

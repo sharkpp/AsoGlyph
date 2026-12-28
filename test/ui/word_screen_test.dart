@@ -89,7 +89,17 @@ void main() {
   });
 
   testWidgets('絵の無い語は、字の下に空きができない', (tester) async {
-    await useOnly(tester, 'ひらがなのことば');
+    // 内蔵の単語帳には絵が付いたので、絵の無い語は自分で作る。
+    await tester.runAsync(() async {
+      final book = await session.books.add(
+        const WordBook(
+          id: '',
+          name: 'えなし',
+          words: [Word(text: 'ねこ', reading: 'ねこ')],
+        ),
+      );
+      await session.users.save(session.current.copyWith(wordBooks: {book.id}));
+    });
     await pumpScreen(tester);
 
     // タップターゲットのために空けた高さ（SPEC 9）は上下に分ける。
