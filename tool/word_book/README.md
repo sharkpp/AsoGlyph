@@ -254,6 +254,7 @@ python3 tool/word_book/illustrated_dictionaries.py
   → assets/words/body_hiragana.asodict          からだのなまえ（ひらがな）24 語
   → assets/words/foods_hiragana.asodict         たべもの（ひらがな）40 語
   → assets/words/foods_katakana.asodict         たべもの（カタカナ）40 語
+  → assets/words/countries_katakana.asodict     せかいのくに（カタカナ）40 語
 ```
 
 集める道具と違って、絵をこのファイルの中で SVG として描く。
@@ -274,6 +275,13 @@ python3 tool/word_book/illustrated_dictionaries.py
   （ケーキ・カレーなど長音符の要る語はカタカナ版だけ、
   みそしる・たこやきなど和食はひらがな版だけ）。
   並びは くだもの・やさい・ごはん・おやつ
+- せかいのくにはカタカナで 40 か国。国の形＋右下の丸に特色で、
+  都道府県と同じ置き方。輪郭は Natural Earth (public domain) の
+  国境を間引いたもの (`country_shapes.py`)。本土・本島を大きく
+  描くため、アラスカ・ハワイや海外県のような遠くの領土・島は
+  省いている。ニッポン・カンコク・チュウゴクもこの冊は
+  カタカナで書く。並びは アジア・ヨーロッパ・アフリカ・
+  アメリカ・オセアニアで、地域ごとに色が変わる
 
 `.asodict` の組み方は `lib/word/word_book_export.dart` と同じ
 （`words.yaml` ＋ `images/` の zip）で、zip までここで閉じる。

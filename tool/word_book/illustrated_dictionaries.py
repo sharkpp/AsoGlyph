@@ -3,7 +3,7 @@
 
     python3 tool/word_book/illustrated_dictionaries.py
 
-assets/words/ に 6 冊書く。
+assets/words/ に 7 冊書く。
 
     prefectures_hiragana.asodict   とどうふけん（ひらがな） 47 語
     animals_hiragana.asodict       どうぶつ（ひらがな）
@@ -11,6 +11,7 @@ assets/words/ に 6 冊書く。
     body_hiragana.asodict          からだのなまえ（ひらがな）
     foods_hiragana.asodict         たべもの（ひらがな） 40 語
     foods_katakana.asodict         たべもの（カタカナ） 40 語
+    countries_katakana.asodict     せかいのくに（カタカナ） 40 語
 
 絵はぜんぶこのファイルの中で SVG として描く。既存のイラストは
 写していない。都道府県の特色は、下の表に書いた文字の説明
@@ -32,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from prefecture_shapes import SHAPES  # noqa: E402
+from country_shapes import SHAPES as COUNTRY_SHAPES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "assets" / "words"
@@ -1709,6 +1711,299 @@ def food_svg(key: str, index: int) -> str:
     raise ValueError(f"知らない食べ物: {key}")
 
 
+
+# ------------------------------------------------------- せかいのくに
+
+# (ISO, カタカナ, 読み, 地域, 特色の絵, 特色の文字説明)
+# 特色の絵は ("icon", 名前) 都道府県の特色と共通 /
+# ("animal", 名前) どうぶつの絵 / ("food", 名前) たべものの絵 /
+# ("mini", 名前) ここで描く小さい絵。既存のイラストは写さず、
+# 文字の説明から形を起こすのは都道府県と同じ。
+# 輪郭は country_shapes.py (Natural Earth public domain)。
+# ニッポン・カンコク・チュウゴクも、この冊はカタカナで書く。
+COUNTRIES = [
+    # アジア
+    ("JPN", "ニッポン", "にっぽん", "あじあ", ("icon", "fuji"), "ふじさん"),
+    ("KOR", "カンコク", "かんこく", "あじあ", ("mini", "kimchi"), "キムチのかめ"),
+    ("CHN", "チュウゴク", "ちゅうごく", "あじあ", ("animal", "panda"), "ぱんだ"),
+    ("MNG", "モンゴル", "もんごる", "あじあ", ("mini", "ger"), "まるいテント"),
+    ("IND", "インド", "いんど", "あじあ", ("food", "curry"), "カレー"),
+    ("THA", "タイ", "たい", "あじあ", ("animal", "elephant"), "ぞう"),
+    ("VNM", "ベトナム", "べとなむ", "あじあ", ("mini", "conical_hat"), "とんがりぼうし"),
+    ("IDN", "インドネシア", "いんどねしあ", "あじあ", ("icon", "volcano"), "かざん"),
+    ("PHL", "フィリピン", "ふぃりぴん", "あじあ", ("food", "banana"), "ばなな"),
+    ("MYS", "マレーシア", "まれーしあ", "あじあ", ("mini", "twin_towers"), "ふたごのとう"),
+    ("NPL", "ネパール", "ねぱーる", "あじあ", ("icon", "alps"), "たかい山"),
+    ("IRN", "イラン", "いらん", "あじあ", ("mini", "carpet"), "もようのじゅうたん"),
+    ("TUR", "トルコ", "とるこ", "あじあ", ("mini", "mosque"), "まるいやねのたてもの"),
+    # ヨーロッパ
+    ("GBR", "イギリス", "いぎりす", "よーろっぱ", ("mini", "bus"), "2かいだてのバス"),
+    ("FRA", "フランス", "ふらんす", "よーろっぱ", ("mini", "eiffel"), "てつのとう"),
+    ("DEU", "ドイツ", "どいつ", "よーろっぱ", ("mini", "pretzel"), "プレッツェル"),
+    ("ITA", "イタリア", "いたりあ", "よーろっぱ", ("food", "pizza"), "ピザ"),
+    ("ESP", "スペイン", "すぺいん", "よーろっぱ", ("mini", "paella"), "大きななべのごはん"),
+    ("NLD", "オランダ", "おらんだ", "よーろっぱ", ("mini", "windmill"), "ふうしゃ"),
+    ("CHE", "スイス", "すいす", "よーろっぱ", ("food", "cheese"), "チーズ"),
+    ("SWE", "スウェーデン", "すうぇーでん", "よーろっぱ", ("mini", "red_house"), "あかい家"),
+    ("FIN", "フィンランド", "ふぃんらんど", "よーろっぱ", ("mini", "aurora"), "オーロラ"),
+    ("ISL", "アイスランド", "あいすらんど", "よーろっぱ", ("mini", "geyser"), "ふきだすおんせん"),
+    ("GRC", "ギリシャ", "ぎりしゃ", "よーろっぱ", ("mini", "temple"), "はしらのしんでん"),
+    ("RUS", "ロシア", "ろしあ", "よーろっぱ", ("mini", "matryoshka"), "いれこのにんぎょう"),
+    # アフリカ
+    ("EGY", "エジプト", "えじぷと", "あふりか", ("mini", "pyramid"), "ピラミッド"),
+    ("KEN", "ケニア", "けにあ", "あふりか", ("animal", "giraffe"), "きりん"),
+    ("MAR", "モロッコ", "もろっこ", "あふりか", ("mini", "camel"), "らくだ"),
+    ("NGA", "ナイジェリア", "ないじぇりあ", "あふりか", ("mini", "drum"), "たいこ"),
+    ("MDG", "マダガスカル", "まだがすかる", "あふりか", ("mini", "baobab"), "ふとい木"),
+    # アメリカ
+    ("USA", "アメリカ", "あめりか", "あめりか", ("mini", "statue"), "じゆうのめがみ"),
+    ("CAN", "カナダ", "かなだ", "あめりか", ("icon", "maple"), "かえでの葉"),
+    ("MEX", "メキシコ", "めきしこ", "あめりか", ("mini", "cactus"), "サボテン"),
+    ("BRA", "ブラジル", "ぶらじる", "あめりか", ("mini", "soccer"), "サッカーボール"),
+    ("ARG", "アルゼンチン", "あるぜんちん", "あめりか", ("mini", "steak"), "ぎゅうにく"),
+    ("PER", "ペルー", "ぺるー", "あめりか", ("mini", "ruins"), "山のいせき"),
+    ("CHL", "チリ", "ちり", "あめりか", ("mini", "moai"), "大きな石の顔"),
+    # オセアニア
+    ("AUS", "オーストラリア", "おーすとらりあ", "おせあにあ", ("mini", "koala"), "こあら"),
+    ("NZL", "ニュージーランド", "にゅーじーらんど", "おせあにあ", ("animal", "sheep"), "ひつじ"),
+    ("FJI", "フィジー", "ふぃじー", "おせあにあ", ("mini", "palm"), "やしの木"),
+]
+
+REGION_STYLE = {
+    "あじあ": ("#fdf0dc", "#f6c177"),
+    "よーろっぱ": ("#e3f0fb", "#93b8dd"),
+    "あふりか": ("#fdf6d8", "#f2d06b"),
+    "あめりか": ("#fde8ef", "#f2a7bb"),
+    "おせあにあ": ("#e0f2f1", "#7fc8bc"),
+}
+
+
+def _mini(name: str) -> str:
+    """特色の小さい絵。-50..50 の範囲に描く (icon と同じ約束)。"""
+    if name == "kimchi":
+        return (path("M-30 -18 Q-38 30 0 42 Q38 30 30 -18 Z", fill="#a9744f")
+                + ellipse(0, -20, 30, 11, "#e4572e")
+                + path("M-18 -24 q10 -8 20 0 M2 -28 q10 -8 18 2",
+                       stroke="#58b368", sw=6))
+    if name == "ger":
+        return (path("M-44 36 L-44 2 Q0 -34 44 2 L44 36 Z", fill="#ffffff")
+                + rect(-12, 8, 24, 28, "#e4572e", rx=3)
+                + line(-44, 2, 44, 2, sw=5) + circle(0, -26, 6, "#e4572e"))
+    if name == "conical_hat":
+        return (circle(0, 26, 20, "#fdebd0")
+                + eyes(0, 24, gap=8, r=3) + smile(0, 32, 6)
+                + poly([(-48, 14), (0, -40), (48, 14)], "#f2d492")
+                + path("M-48 18 Q0 34 48 18", stroke="#d9a84e", sw=6)
+                + path("M-24 -8 Q0 2 24 -8", stroke="#d9a84e", sw=5))
+    if name == "twin_towers":
+        s = ""
+        for dx in (-24, 24):
+            s += (poly([(dx - 15, 44), (dx - 11, -30), (dx, -46),
+                        (dx + 11, -30), (dx + 15, 44)], "#b8c4ce"))
+            s += path(f"M{dx - 12} -6 h24 M{dx - 13} 14 h26",
+                      stroke="#7f8c99", sw=4)
+        return s + line(-9, -2, 9, -2, sw=7)
+    if name == "carpet":
+        s = rect(-34, -44, 68, 88, "#c0392b", rx=6)
+        s += rect(-24, -34, 48, 68, "#e67e22", rx=4)
+        for y in (-18, 6, 30):
+            s += poly([(0, y - 13), (15, y), (0, y + 13), (-15, y)], "#f7d774")
+        return s
+    if name == "mosque":
+        return (path("M-30 44 L-30 6 Q-30 -26 0 -40 Q30 -26 30 6 L30 44 Z",
+                     fill="#7fc8e8")
+                + rect(-46, -34, 12, 78, "#b8c4ce", rx=4)
+                + rect(34, -34, 12, 78, "#b8c4ce", rx=4)
+                + poly([(-46, -34), (-40, -50), (-34, -34)], "#58b368")
+                + poly([(34, -34), (40, -50), (46, -34)], "#58b368")
+                + path("M-10 44 L-10 18 Q0 8 10 18 L10 44 Z", fill="#ffffff"))
+    if name == "bus":
+        s = (rect(-46, -38, 92, 72, "#e64545", rx=12)
+             + rect(-38, -30, 76, 20, "#bfe0f7", rx=5)
+             + rect(-38, 0, 76, 18, "#bfe0f7", rx=5))
+        for x in (-26, 26):
+            s += circle(x, 38, 11, INK) + circle(x, 38, 5, "#ffffff", stroke=None)
+        return s
+    if name == "eiffel":
+        return (path("M0 -48 L10 0 Q18 30 34 44 L16 44 Q8 22 0 22 "
+                     "Q-8 22 -16 44 L-34 44 Q-18 30 -10 0 Z", fill="#8a7f72")
+                + line(-14, 8, 14, 8, sw=5) + line(-9, -18, 9, -18, sw=5)
+                + line(0, -48, 0, -56, sw=5))
+    if name == "pretzel":
+        return (path("M0 34 Q-46 20 -42 -14 Q-38 -44 -12 -40 Q0 -38 0 -24 "
+                     "Q0 -38 12 -40 Q38 -44 42 -14 Q46 20 0 34 Z",
+                     stroke="#c97b3d", sw=17)
+                + path("M-26 22 Q0 -6 26 22 M26 22 Q0 -6 -26 22",
+                       stroke="#c97b3d", sw=14)
+                + "".join(circle(x, y, 3.4, "#ffffff", stroke=None)
+                          for x, y in [(-30, -22), (28, -26), (-8, 26),
+                                       (14, 8), (-18, 2)]))
+    if name == "paella":
+        s = (ellipse(0, 14, 48, 24, "#4a4a4a")
+             + ellipse(0, 8, 42, 19, "#f2c14e")
+             + circle(-22, 4, 9, "#e4572e") + circle(20, 0, 9, "#e4572e")
+             + circle(0, 14, 8, "#58b368")
+             + line(-48, 10, -58, 2, sw=7) + line(48, 10, 58, 2, sw=7))
+        return s
+    if name == "windmill":
+        s = poly([(-20, 46), (-12, -6), (12, -6), (20, 46)], "#e8c39e")
+        s += rect(-8, 22, 16, 24, "#8a5a3b", rx=3)
+        for a in (45, 135, 225, 315):
+            s += (f'<g transform="rotate({a} 0 -16)">'
+                  + rect(-6, -52, 12, 38, "#ffffff", rx=4) + "</g>")
+        return s + circle(0, -16, 7, "#e4572e")
+    if name == "red_house":
+        return (rect(-32, -2, 64, 46, "#c0392b", rx=3)
+                + poly([(-40, -2), (0, -38), (40, -2)], "#6b4a35")
+                + rect(-9, 16, 18, 28, "#ffffff", rx=3)
+                + rect(-26, 8, 14, 14, "#f7d774", rx=2)
+                + rect(12, 8, 14, 14, "#f7d774", rx=2))
+    if name == "aurora":
+        s = ""
+        for dx, color in ((-26, "#7ed37e"), (0, "#58d0a0"), (26, "#7fc8e8")):
+            s += path(f"M{dx - 16} -46 Q{dx + 18} -10 {dx - 8} 30 "
+                      f"Q{dx - 26} -8 {dx - 16} -46 Z", fill=color)
+        s += poly([(-48, 46), (-20, 14), (4, 46)], "#4a6fa5")
+        s += poly([(-6, 46), (24, 10), (48, 46)], "#5b7fa6")
+        return s
+    if name == "geyser":
+        s = (path("M-44 46 Q0 26 44 46 L44 50 L-44 50 Z", fill="#b8c4ce")
+             + ellipse(0, 34, 30, 10, "#7fc8e8"))
+        for dx, h in ((-16, 34), (0, 52), (16, 34)):
+            s += path(f"M{dx} 30 Q{dx - 6} {30 - h} {dx} {22 - h}",
+                      stroke="#7fc8e8", sw=9)
+        return s + circle(0, -34, 12, "#bfe0f7") + circle(-20, -18, 9, "#bfe0f7") \
+            + circle(20, -18, 9, "#bfe0f7")
+    if name == "temple":
+        s = poly([(-48, -22), (0, -46), (48, -22)], "#e8c39e")
+        s += rect(-46, -22, 92, 10, "#e8c39e")
+        for x in (-36, -18, 0, 18, 36):
+            s += rect(x - 5, -12, 10, 44, "#ffffff", rx=2)
+        return s + rect(-46, 32, 92, 10, "#e8c39e")
+    if name == "matryoshka":
+        return (path("M0 -46 Q34 -30 36 8 Q38 44 0 46 Q-38 44 -36 8 "
+                     "Q-34 -30 0 -46 Z", fill="#e4572e")
+                + circle(0, -18, 17, "#fdebd0")
+                + path("M-17 -24 Q0 -40 17 -24 Q8 -34 0 -34 Q-8 -34 -17 -24 Z",
+                       fill="#f7d774")
+                + eyes(0, -18, gap=7, r=2.6) + smile(0, -11, 5)
+                + circle(0, 20, 13, "#f7d774")
+                + circle(0, 20, 6, "#e64545", stroke=None))
+    if name == "pyramid":
+        return (poly([(-50, 42), (-6, -42), (38, 42)], "#f2d492")
+                + poly([(-6, -42), (38, 42), (52, 42), (16, -20)], "#e0b96e")
+                + circle(36, -36, 12, "#f59b23")
+                + path("M-34 18 h44 M-22 -6 h34", stroke="#d9a84e", sw=5))
+    if name == "camel":
+        return (ellipse(-4, 6, 34, 20, "#e0b96e")
+                + circle(-16, -16, 15, "#e0b96e") + circle(10, -18, 14, "#e0b96e")
+                + path("M26 -2 Q40 -22 34 -38", stroke="#e0b96e", sw=15)
+                + ellipse(36, -40, 13, 9, "#e0b96e")
+                + line(-24, 22, -24, 46, sw=8) + line(16, 22, 16, 46, sw=8)
+                + path("M-38 0 q-10 16 -4 30", stroke="#c99a4e", sw=6))
+    if name == "drum":
+        s = (path("M-36 -22 L36 -22 L28 42 L-28 42 Z", fill="#c97b3d")
+             + ellipse(0, -22, 36, 12, "#fdebd0")
+             + path("M-33 -4 L33 -4 M-30 16 L30 16", stroke="#8a5a3b", sw=5)
+             + path("M-33 -4 L0 16 L33 -4 M-30 16 L0 36 L30 16",
+                    stroke="#e4572e", sw=4)
+             + line(-30, -44, -12, -26, sw=7) + line(30, -44, 12, -26, sw=7))
+        return s
+    if name == "baobab":
+        s = path("M-14 46 L-10 -6 Q0 -16 10 -6 L14 46 Z", fill="#a9744f")
+        for dx, dy in ((-34, -34), (-14, -46), (10, -48), (32, -36), (0, -30)):
+            s += line(0, -8, dx, dy, stroke="#8a5a3b", sw=8)
+            s += circle(dx, dy, 13, "#58b368")
+        return s
+    if name == "statue":
+        return (path("M-14 46 L-8 -6 L-26 -30 L-14 -38 L-2 -16 L4 -34 "
+                     "L16 -30 L12 -4 L18 46 Z", fill="#58b8a0")
+                + circle(2, -40, 10, "#58b8a0")
+                + path("M-12 -48 l4 -10 M0 -50 l2 -11 M12 -48 l8 -8",
+                       stroke="#58b8a0", sw=5)
+                + line(14, -28, 34, -44, sw=9)
+                + circle(38, -48, 8, "#f59b23")
+                + rect(-20, 40, 44, 10, "#b8c4ce"))
+    if name == "cactus":
+        return (rect(-13, -44, 26, 90, "#58b368", rx=13)
+                + path("M-13 -6 Q-38 -6 -38 -30", stroke="#58b368", sw=17)
+                + path("M13 10 Q38 10 38 -16", stroke="#58b368", sw=17)
+                + circle(0, -50, 8, "#f28ba8")
+                + path("M0 -36 v70", stroke="#3f9151", sw=5))
+    if name == "soccer":
+        s = circle(0, 0, 46, "#ffffff")
+        s += poly([(0, -16), (15, -5), (9, 13), (-9, 13), (-15, -5)], INK)
+        for a in range(0, 360, 72):
+            s += (f'<g transform="rotate({a} 0 0)">'
+                  + line(0, -16, 0, -44, sw=5) + "</g>")
+        return s
+    if name == "steak":
+        return (path("M-44 10 Q-46 -34 2 -40 Q48 -42 46 -2 Q44 38 -4 40 "
+                     "Q-42 40 -44 10 Z", fill="#c0392b")
+                + path("M-30 8 Q-30 -22 4 -26 Q34 -26 32 0 Q30 26 -2 26 "
+                       "Q-28 26 -30 8 Z", fill="#e4572e")
+                + ellipse(2, 0, 15, 11, "#fdebd0")
+                + path("M-24 -18 L-12 20 M24 -20 L12 18",
+                       stroke="#8e2f24", sw=6))
+    if name == "ruins":
+        s = poly([(-50, 46), (-12, -30), (26, 46)], "#7fb069")
+        s += poly([(0, 46), (30, -14), (52, 46)], "#58b368")
+        for x, y, w in ((-24, 6, 26), (-18, -8, 20), (16, 16, 22)):
+            s += rect(x, y, w, 11, "#d9c8a8", rx=2)
+        return s + circle(-34, -36, 11, "#f59b23")
+    if name == "moai":
+        return (path("M-24 46 L-26 -20 Q-26 -46 0 -46 Q26 -46 26 -20 "
+                     "L24 46 Z", fill="#9aa5b1")
+                + path("M-26 -22 Q0 -34 26 -22", stroke="#7f8c99", sw=7)
+                + line(-16, -8, -4, -8, sw=6) + line(4, -8, 16, -8, sw=6)
+                + path("M0 -4 L-4 18 Q0 24 6 18", stroke="#7f8c99", sw=6)
+                + line(-10, 34, 10, 34, sw=6))
+    if name == "koala":
+        s = (circle(-34, -26, 20, "#b8c4ce") + circle(34, -26, 20, "#b8c4ce")
+             + circle(-34, -26, 11, "#f2d7e0", stroke=None)
+             + circle(34, -26, 11, "#f2d7e0", stroke=None)
+             + circle(0, 2, 40, "#cdd6df")
+             + ellipse(0, 0, 12, 17, "#5b4636", stroke=None)
+             + eyes(0, -8, gap=22, r=4.5) + smile(0, 24, 10)
+             + ellipse(-26, 14, 8, 5, "#ffb3a7", stroke=None)
+             + ellipse(26, 14, 8, 5, "#ffb3a7", stroke=None))
+        return s
+    if name == "palm":
+        s = path("M-6 48 Q-2 6 10 -26", stroke="#a9744f", sw=13)
+        for d in ("M10 -26 Q-26 -52 -48 -34", "M10 -26 Q-14 -58 -38 -52",
+                  "M10 -26 Q16 -58 40 -54", "M10 -26 Q42 -48 52 -26",
+                  "M10 -26 Q-30 -30 -44 -6"):
+            s += path(d, stroke="#58b368", sw=9)
+        return s + circle(2, -18, 8, "#8a5a3b") + circle(18, -16, 8, "#8a5a3b")
+    raise ValueError(f"知らない小さい絵: {name}")
+
+
+def country_svg(iso: str, region: str, specialty) -> str:
+    bg, fill = REGION_STYLE[region]
+    body = ""
+    for points in COUNTRY_SHAPES[iso]:
+        body += (f'<polygon points="{points}" fill="{fill}" stroke="{INK}" '
+                 f'stroke-width="5" stroke-linejoin="round"/>')
+    # 特色は右下の丸の中に。都道府県と同じ置き方。
+    body += circle(306, 306, 66, "#ffffff", sw=6)
+    kind, name = specialty
+    if kind == "icon":
+        body += f'<g transform="translate(306 306) scale(0.92)">{icon(name)}</g>'
+    elif kind == "mini":
+        body += f'<g transform="translate(306 306) scale(0.92)">{_mini(name)}</g>'
+    elif kind == "animal":
+        index = next(i for i, a in enumerate(ANIMALS) if a[0] == name)
+        body += (f'<g transform="translate(246 246) scale(0.30)">'
+                 + _inner(animal_svg(name, index)) + "</g>")
+    elif kind == "food":
+        index = next(i for i, f in enumerate(FOODS) if f[0] == name)
+        body += (f'<g transform="translate(246 246) scale(0.30)">'
+                 + _inner(food_svg(name, index)) + "</g>")
+    else:
+        raise ValueError(specialty)
+    return svg(body, bg)
+
+
 # ------------------------------------------------------- 表紙
 
 def _inner(svg_text: str) -> str:
@@ -1754,6 +2049,21 @@ def cover_svg(kind: str) -> str:
                      + _inner(food_svg(key, index)) + "</g>")
         bg = "#fdf0dc" if kind.endswith("hiragana") else "#fde8ef"
         return svg(body, bg)
+    if kind == "countries":
+        body = ""
+        for iso, dx, dy, scale, fill in [("JPN", 150, 6, 0.5, "#f6c177"),
+                                         ("AUS", 8, 150, 0.5, "#7fc8bc"),
+                                         ("BRA", 190, 190, 0.5, "#f2a7bb")]:
+            for points in COUNTRY_SHAPES[iso]:
+                body += (f'<g transform="translate({dx} {dy}) scale({scale})">'
+                         f'<polygon points="{points}" fill="{fill}" '
+                         f'stroke="{INK}" stroke-width="9" '
+                         f'stroke-linejoin="round"/></g>')
+        body += ('<g transform="translate(84 84) scale(0.95)">'
+                 + _mini("eiffel") + "</g>")
+        body += ('<g transform="translate(322 322) scale(0.95)">'
+                 + _mini("pyramid") + "</g>")
+        return svg(body, "#e3f0fb")
     if kind == "body":
         return svg(_inner(body_svg("none")), "#fdf6e9")
     raise ValueError(kind)
@@ -1850,6 +2160,18 @@ def build_books():
             f"たべもの（{label}）",
             desc,
             "cover.svg", words, images))
+
+    words, images = [], {}
+    for iso, text, reading, region, specialty, _desc in COUNTRIES:
+        image = f"{iso.lower()}.svg"
+        images[image] = country_svg(iso, region, specialty)
+        words.append(Word(text, reading, image, ["せかいのくに", region]))
+    images["cover.svg"] = cover_svg("countries")
+    books.append(Book(
+        "countries_katakana.asodict",
+        "せかいのくに（カタカナ）",
+        "世界の国の名前をカタカナで書く。国の形と、右下の丸に特色の絵つき",
+        "cover.svg", words, images))
 
     words, images = [], {}
     for key, text, tag in BODY:
