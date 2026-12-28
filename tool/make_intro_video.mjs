@@ -371,7 +371,7 @@ async function main() {
     await sleep(1200);
     await moveTo(400, 300, 700);
     await atVideo(17);
-    await clickLabel('いぬ', 800);
+    await clickLabel('ねこ', 800);
     await sleep(1000);
     mark('writeNeko');
 
@@ -417,10 +417,12 @@ async function main() {
       }
     };
 
-    await writeChar('い', 2600);
+    await writeChar('ね', 2600);
     await clickLabel('できた！', 700);
-    await sleep(1000);
-    await writeChar('ぬ', 2600);
+    // 2文字目へ切り替わり終わる前に書くと、1画目が描かれない。
+    await waitLabel('まえの じ', 20000);
+    await sleep(1600);
+    await writeChar('こ', 2000);
     mark('doneWord');
     await clickLabel('できた！', 700);
     await sleep(1600);
