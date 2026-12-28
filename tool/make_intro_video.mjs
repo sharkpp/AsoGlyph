@@ -371,7 +371,7 @@ async function main() {
     await sleep(1200);
     await moveTo(400, 300, 700);
     await atVideo(17);
-    await clickLabel('ねこ', 800);
+    await clickLabel('いぬ', 800);
     await sleep(1000);
     mark('writeNeko');
 
@@ -417,10 +417,10 @@ async function main() {
       }
     };
 
-    await writeChar('ね', 2600);
+    await writeChar('い', 2600);
     await clickLabel('できた！', 700);
     await sleep(1000);
-    await writeChar('こ', 2000);
+    await writeChar('ぬ', 2600);
     mark('doneWord');
     await clickLabel('できた！', 700);
     await sleep(1600);
