@@ -116,7 +116,8 @@ function serve(dir) {
 const SCENES = [
   ['start', '01', 'あそんでフォント', '書いた字が、そのままフォントになる'],
   ['scrollBooks', '02', '絵つきの単語帳がたくさん', 'どうぶつ・たべもの・はたらくくるま・いろとかたち…'],
-  ['openAnimals', '03', 'ことばを選んで', '絵と読み上げで、字が読めなくても分かる'],
+  ['openAnimals', '03', 'ことばを選んで', '書く文字を忘れても、絵と読み上げで分かる'],
+  ['modes', '03b', '書き方は4つ', 'かきじゅん・なぞる・おてほん・じぶんで'],
   ['writeNeko', '04', 'おてほんをなぞって書く', '書き順も出る'],
   ['doneWord', '05', 'できたね！', '星が付いて、次のことばが開く'],
   ['fontVersion', '06', '集めた字でフォントを作れる', '版として残して、書き出せる'],
@@ -373,6 +374,12 @@ async function main() {
     await atVideo(17);
     await clickLabel('ねこ', 800);
     await sleep(1000);
+    // 4つのモードを順に見せる。最後は「なぞる」に戻して書く。
+    mark('modes');
+    for (const mode of ['かきじゅん', 'なぞる', 'おてほん', 'じぶんで', 'なぞる']) {
+      await clickLabel(mode, 600);
+      await sleep(1500);
+    }
     mark('writeNeko');
 
     // 字は書き順データ（assets/kanjivg/strokes.json）の線そのものを
@@ -521,7 +528,7 @@ async function main() {
 
     // 撮影環境が遅いと操作が台本より長く掛かる。台本の長さに合わせて
     // 早回しし、字幕の時刻と合わせる。
-    const speed = Math.max(1, duration / 88);
+    const speed = Math.max(1, duration / 96);
     writeAss(assPath, marks, speed);
     console.log(`撮影 ${duration.toFixed(1)}秒を ${speed.toFixed(2)}倍速で台本に合わせる`);
     // ナレーションは場面の開始に合わせて置く。
